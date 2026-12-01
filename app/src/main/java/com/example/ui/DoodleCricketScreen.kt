@@ -126,7 +126,7 @@ fun DoodleCricketContent(
     val density = LocalDensity.current
     var showFounderDialog by remember { mutableStateOf(false) }
     var showAudioDialog by remember { mutableStateOf(false) }
-    var headerBottomDp by remember { mutableStateOf(166.dp) }
+    var headerBottomDp by remember { mutableStateOf(124.dp) }
 
     Box(modifier = modifier.fillMaxSize()) {
         BoxWithConstraints(
@@ -186,7 +186,6 @@ fun DoodleCricketContent(
                                 state = state,
                                 onToggleSound = { showAudioDialog = true },
                                 onPauseToggle = onPauseToggle,
-                                onRestartClick = onRestartClick,
                                 onAppTitleClick = { showFounderDialog = true }
                             )
                             SwingControlBar(
@@ -207,7 +206,6 @@ fun DoodleCricketContent(
                             state = state,
                             onToggleSound = { showAudioDialog = true },
                             onPauseToggle = onPauseToggle,
-                            onRestartClick = onRestartClick,
                             onAppTitleClick = { showFounderDialog = true },
                             modifier = Modifier.onGloballyPositioned { coords ->
                                 val bottomPx = coords.positionInRoot().y + coords.size.height

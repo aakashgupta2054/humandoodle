@@ -10,6 +10,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,11 +21,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -60,11 +63,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -88,6 +101,8 @@ import com.example.ui.theme.PitchTurfLight
 import com.example.ui.theme.ScoreboardSlate
 import com.example.ui.theme.SixerOrange
 import com.example.ui.theme.WicketCrimson
+import com.example.ui.theme.WillowWood
+import com.example.ui.theme.WillowWoodDark
 
 @Composable
 fun SwingControlBar(
@@ -99,9 +114,14 @@ fun SwingControlBar(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
+        targetValue = if (isPressed) 0.90f else 1f,
         animationSpec = spring(dampingRatio = 0.55f, stiffness = 700f),
         label = "swing_btn_scale"
+    )
+    val batKickAngle by animateFloatAsState(
+        targetValue = if (state.isSwinging || isPressed) 14f else 38f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 650f),
+        label = "swing_btn_bat_angle"
     )
     val buttonColor by animateColorAsState(
         targetValue = when {
@@ -111,7 +131,7 @@ fun SwingControlBar(
         },
         label = "swing_btn_color"
     )
-    val contentColor = if (inSweetSpot) ChalkWhite else InkBlack
+    val swingDescription = stringResource(R.string.cd_swing_button)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -122,34 +142,144 @@ fun SwingControlBar(
             onClick = onSwingClick,
             enabled = state.phase != PlayPhase.INNINGS_OVER && !state.isPaused,
             interactionSource = interactionSource,
-            shape = RoundedCornerShape(18.dp),
+            shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = buttonColor,
-                contentColor = contentColor,
+                contentColor = InkBlack,
                 disabledContainerColor = PaperWarm,
                 disabledContentColor = InkMuted
             ),
-            border = BorderStroke(2.5.dp, InkBlack),
-            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 20.dp),
+            border = BorderStroke(3.dp, InkBlack),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 6.dp,
+                pressedElevation = 2.dp
+            ),
+            contentPadding = PaddingValues(0.dp),
             modifier = Modifier
-                .fillMaxWidth()
+                .size(76.dp)
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
                 }
                 .minimumInteractiveComponentSize()
+                .semantics { contentDescription = swingDescription }
                 .testTag("swing_button")
         ) {
-            Icon(
-                imageVector = Icons.Filled.SportsCricket,
-                contentDescription = stringResource(R.string.cd_swing_button),
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.size(10.dp))
-            Text(
-                text = if (inSweetSpot) "SWING NOW!" else stringResource(R.string.action_swing_bat),
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp)
-            )
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val s = size.minDimension
+                    val cx = size.width * 0.5f
+                    val cy = size.height * 0.5f
+
+                    // Subtle inner circle highlight ring (stronger in sweet spot)
+                    drawCircle(
+                        color = ChalkWhite.copy(alpha = if (inSweetSpot) 0.52f else 0.30f),
+                        radius = s * 0.41f,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+
+                    // Cricket bat drawn cleanly inside the circle button
+                    rotate(degrees = batKickAngle, pivot = Offset(cx, cy)) {
+                        val outlineW = 2.dp.toPx()
+
+                        // Handle top knob
+                        drawCircle(
+                            color = ScoreboardSlate,
+                            radius = s * 0.055f,
+                            center = Offset(cx, cy - s * 0.33f)
+                        )
+                        drawCircle(
+                            color = InkBlack,
+                            radius = s * 0.055f,
+                            center = Offset(cx, cy - s * 0.33f),
+                            style = Stroke(width = outlineW * 0.85f)
+                        )
+
+                        // Handle grip
+                        val handleW = s * 0.088f
+                        val handleH = s * 0.21f
+                        val handleTop = cy - s * 0.32f
+                        drawRoundRect(
+                            color = IndiaBlue,
+                            topLeft = Offset(cx - handleW / 2f, handleTop),
+                            size = Size(handleW, handleH),
+                            cornerRadius = CornerRadius(3.dp.toPx())
+                        )
+                        drawRoundRect(
+                            color = InkBlack,
+                            topLeft = Offset(cx - handleW / 2f, handleTop),
+                            size = Size(handleW, handleH),
+                            cornerRadius = CornerRadius(3.dp.toPx()),
+                            style = Stroke(width = outlineW * 0.85f)
+                        )
+                        // Grip stripes
+                        for (stripe in 0..1) {
+                            val sy = handleTop + handleH * (0.35f + stripe * 0.32f)
+                            drawLine(
+                                color = ChalkWhite.copy(alpha = 0.85f),
+                                start = Offset(cx - handleW * 0.36f, sy),
+                                end = Offset(cx + handleW * 0.36f, sy),
+                                strokeWidth = 1.4.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+
+                        // Wooden willow blade
+                        val bladeTop = cy - s * 0.12f
+                        val bladeBottom = cy + s * 0.33f
+                        val halfShoulder = s * 0.055f
+                        val halfBelly = s * 0.125f
+
+                        val bladePath = Path().apply {
+                            moveTo(cx - halfShoulder, bladeTop)
+                            lineTo(cx + halfShoulder, bladeTop)
+                            quadraticTo(cx + halfBelly, bladeTop + s * 0.06f, cx + halfBelly, bladeTop + s * 0.16f)
+                            lineTo(cx + halfBelly * 0.94f, bladeBottom - s * 0.06f)
+                            quadraticTo(cx + halfBelly * 0.85f, bladeBottom, cx, bladeBottom)
+                            quadraticTo(cx - halfBelly * 0.85f, bladeBottom, cx - halfBelly * 0.94f, bladeBottom - s * 0.06f)
+                            lineTo(cx - halfBelly, bladeTop + s * 0.16f)
+                            quadraticTo(cx - halfBelly, bladeTop + s * 0.06f, cx - halfShoulder, bladeTop)
+                            close()
+                        }
+                        drawPath(path = bladePath, color = WillowWood)
+
+                        // Right-half bevel shading for 3D wooden bat depth
+                        val bevelPath = Path().apply {
+                            moveTo(cx, bladeTop)
+                            lineTo(cx + halfShoulder, bladeTop)
+                            quadraticTo(cx + halfBelly, bladeTop + s * 0.06f, cx + halfBelly, bladeTop + s * 0.16f)
+                            lineTo(cx + halfBelly * 0.94f, bladeBottom - s * 0.06f)
+                            quadraticTo(cx + halfBelly * 0.85f, bladeBottom, cx, bladeBottom)
+                            close()
+                        }
+                        drawPath(path = bevelPath, color = WillowWoodDark.copy(alpha = 0.45f))
+
+                        // Center spine ridge & splice V-mark
+                        drawLine(
+                            color = WillowWoodDark.copy(alpha = 0.7f),
+                            start = Offset(cx, bladeTop + s * 0.05f),
+                            end = Offset(cx, bladeBottom - s * 0.05f),
+                            strokeWidth = 1.4.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+
+                        // Crisp bat outline
+                        drawPath(
+                            path = bladePath,
+                            color = InkBlack,
+                            style = Stroke(
+                                width = outlineW,
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
+                            )
+                        )
+                    }
+                }
+            }
         }
 
         Surface(

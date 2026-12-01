@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.audio.CrowdDynamicsCalculator
 import com.example.game.BallOutcome
 import com.example.game.BowlingAlgorithm
 import com.example.game.DeliveryPlan
@@ -171,5 +172,24 @@ class DoodleCricketGameTest {
         val state = MatchUiState(runs = 12)
         assertEquals(false, state.isPaused)
         assertEquals(true, state.copy(isPaused = true).isPaused)
+    }
+
+    @Test
+    fun `crowd audio intensity and volume scale up with runs scored and wickets taken`() {
+        val lowScore = CrowdDynamicsCalculator.profileFor(totalRuns = 4, wicketsTaken = 0, eventRuns = 1)
+        val highScore = CrowdDynamicsCalculator.profileFor(totalRuns = 96, wicketsTaken = 0, eventRuns = 1)
+        assertTrue(highScore.intensity > lowScore.intensity)
+        assertTrue(highScore.volumeScale > lowScore.volumeScale)
+        assertTrue(highScore.durationScale > lowScore.durationScale)
+
+        val fourRuns = CrowdDynamicsCalculator.profileFor(totalRuns = 30, wicketsTaken = 1, eventRuns = 4)
+        val sixRuns = CrowdDynamicsCalculator.profileFor(totalRuns = 30, wicketsTaken = 1, eventRuns = 6)
+        assertTrue(sixRuns.intensity > fourRuns.intensity)
+        assertTrue(sixRuns.volumeScale > fourRuns.volumeScale)
+
+        val firstWicket = CrowdDynamicsCalculator.profileFor(totalRuns = 40, wicketsTaken = 1, isWicket = true)
+        val thirdWicket = CrowdDynamicsCalculator.profileFor(totalRuns = 40, wicketsTaken = 3, isWicket = true)
+        assertTrue(thirdWicket.intensity > firstWicket.intensity)
+        assertTrue(thirdWicket.volumeScale > firstWicket.volumeScale)
     }
 }

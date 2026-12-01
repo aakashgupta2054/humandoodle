@@ -99,6 +99,7 @@ class CricketGameViewModel(
         gameLoopJob?.cancel()
         gameLoopJob = null
         chasingFielderId = null
+        soundEngine.stopAll()
         commentaryEngine.stop()
         _uiState.update {
             MatchUiState(
@@ -149,6 +150,7 @@ class CricketGameViewModel(
             current.phase != PlayPhase.INNINGS_OVER &&
             !current.isPaused
         ) {
+            soundEngine.stopAll()
             commentaryEngine.stop()
             _uiState.update { it.copy(isPaused = true) }
         }
@@ -206,15 +208,29 @@ class CricketGameViewModel(
             when (eval.outcome) {
                 BallOutcome.SIX -> {
                     soundEngine.playBatHit(isBigHit = true)
-                    soundEngine.playSixCheer()
+                    soundEngine.playSixCheer(
+                        totalRuns = state.runs + 6,
+                        wicketsTaken = state.wickets,
+                        streak = state.partnershipStreak + 1
+                    )
                 }
                 BallOutcome.FOUR -> {
                     soundEngine.playBatHit(isBigHit = true)
-                    soundEngine.playFourClap()
+                    soundEngine.playFourClap(
+                        totalRuns = state.runs + 4,
+                        wicketsTaken = state.wickets,
+                        streak = state.partnershipStreak + 1
+                    )
                 }
                 BallOutcome.ONE, BallOutcome.TWO, BallOutcome.THREE -> {
                     soundEngine.playBatHit(isBigHit = false)
                     soundEngine.playRunFootsteps(eval.outcome.runs)
+                    soundEngine.playRunCrowdApplause(
+                        eventRuns = eval.outcome.runs,
+                        totalRuns = state.runs + eval.outcome.runs,
+                        wicketsTaken = state.wickets,
+                        streak = state.partnershipStreak
+                    )
                 }
                 BallOutcome.CAUGHT -> {
                     soundEngine.playBatHit(isBigHit = false)
@@ -238,7 +254,7 @@ class CricketGameViewModel(
                     isSwinging = true,
                     batSwingProgress = 0.01f,
                     timingFeedback = feedback,
-                    calloutBanner = feedback.label
+                    calloutBanner = ""
                 )
             }
         }
@@ -425,6 +441,10 @@ class CricketGameViewModel(
                 val runProgress = (phaseElapsedSec / runUpDuration).coerceIn(0f, 1f)
                 if (runProgress >= 1f) {
                     val plan = bowlingAlgorithm.nextDelivery(state.runs, state.ballsBowled)
+                    soundEngine.playCrowdAnticipation(
+                        totalRuns = state.runs,
+                        wicketsTaken = state.wickets
+                    )
                     hitCheckCooldownSec = 0f
                     pendingOutcome = null
                     chasingFielderId = null
@@ -488,6 +508,11 @@ class CricketGameViewModel(
                     val passEval = shotEvaluator.evaluateBallPassingStumps(pos.lateralX)
                     if (passEval.outcome == BallOutcome.BOWLED) {
                         soundEngine.playWicketClatter()
+                        soundEngine.playWicketCrowdReaction(
+                            wicketsTaken = state.wickets + 1,
+                            totalRuns = state.runs,
+                            isAllOut = (state.wickets + 1) >= state.mode.maxWickets
+                        )
                         commentaryEngine.speakOutCommentary(isCaught = false)
                         pendingOutcome = passEval
                         phaseElapsedSec = 0f
@@ -565,6 +590,11 @@ class CricketGameViewModel(
                         val isCaughtWicket = outcome.outcome == BallOutcome.CAUGHT
                         val finalFielders = if (isCaughtWicket) {
                             soundEngine.playWicketClatter()
+                            soundEngine.playWicketCrowdReaction(
+                                wicketsTaken = state.wickets + 1,
+                                totalRuns = state.runs,
+                                isAllOut = (state.wickets + 1) >= state.mode.maxWickets
+                            )
                             updatedFielders.map { f ->
                                 f.copy(isCelebrating = f.id == chasingFielderId, isChasing = false)
                             }
@@ -806,7 +836,11 @@ class CricketGameViewModel(
         when {
             crossedCentury -> {
                 val centuryRuns = (newRuns / 100) * 100
-                soundEngine.playSixCheer()
+                soundEngine.playMilestoneOvation(
+                    isCentury = true,
+                    totalRuns = newRuns,
+                    wicketsTaken = newWickets
+                )
                 commentaryEngine.speakMilestoneCommentary(isCentury = true)
                 finalParticles = particles + createSkyFireworkBursts(
                     centers = listOf(
@@ -822,11 +856,15 @@ class CricketGameViewModel(
                 finalCheerTimer = maxOf(cheerTimer, 3.2f)
                 finalCommentaryTimer = 0f
                 finalShoutText = ""
-                finalCallout = if (centuryRuns == 100) "100! CENTURY!!" else "$centuryRuns! CENTURY!!"
+                finalCallout = "$centuryRuns"
             }
             crossedFifty -> {
                 val fiftyRuns = (newRuns / 50) * 50
-                soundEngine.playSixCheer()
+                soundEngine.playMilestoneOvation(
+                    isCentury = false,
+                    totalRuns = newRuns,
+                    wicketsTaken = newWickets
+                )
                 commentaryEngine.speakMilestoneCommentary(isCentury = false)
                 finalParticles = particles + createSkyFireworkBursts(
                     centers = listOf(
@@ -841,7 +879,7 @@ class CricketGameViewModel(
                 finalCheerTimer = maxOf(cheerTimer, 2.7f)
                 finalCommentaryTimer = 0f
                 finalShoutText = ""
-                finalCallout = if (fiftyRuns == 50) "50! HALF CENTURY!" else "$fiftyRuns! MILESTONE!"
+                finalCallout = "$fiftyRuns"
             }
             else -> {
                 finalParticles = particles
@@ -933,6 +971,7 @@ class CricketGameViewModel(
     override fun onCleared() {
         super.onCleared()
         gameLoopJob?.cancel()
+        soundEngine.stopAll()
         commentaryEngine.shutdown()
     }
 }

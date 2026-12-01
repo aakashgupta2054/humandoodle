@@ -75,14 +75,14 @@ enum class BallOutcome(
     val isWicket: Boolean,
     val pipSymbol: String
 ) {
-    SIX("MAXIMUM 6!", 6, false, "6"),
-    FOUR("FOUR!", 4, false, "4"),
-    THREE("3 RUNS", 3, false, "3"),
-    TWO("2 RUNS", 2, false, "2"),
-    ONE("1 RUN", 1, false, "1"),
-    DOT("DOT BALL", 0, false, "•"),
+    SIX("6", 6, false, "6"),
+    FOUR("4", 4, false, "4"),
+    THREE("3", 3, false, "3"),
+    TWO("2", 2, false, "2"),
+    ONE("1", 1, false, "1"),
+    DOT("0", 0, false, "•"),
     BOWLED("BOWLED!", 0, true, "W"),
-    CAUGHT("CAUGHT!", 0, true, "W")
+    CAUGHT("CAUGHT OUT!", 0, true, "W")
 }
 
 enum class TimingFeedback(val label: String) {
