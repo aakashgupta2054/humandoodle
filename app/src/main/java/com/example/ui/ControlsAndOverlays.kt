@@ -1,7 +1,11 @@
 package com.example.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,8 +35,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +69,13 @@ fun SwingControlBar(
     modifier: Modifier = Modifier
 ) {
     val inSweetSpot = state.ball.inHitZone && state.phase == PlayPhase.BALL_IN_FLIGHT
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 700f),
+        label = "swing_btn_scale"
+    )
     val buttonColor by animateColorAsState(
         targetValue = when {
             inSweetSpot && state.ball.sweetSpotProximity > 0.65f -> SixerOrange
@@ -81,6 +94,7 @@ fun SwingControlBar(
         Button(
             onClick = onSwingClick,
             enabled = state.phase != PlayPhase.INNINGS_OVER,
+            interactionSource = interactionSource,
             shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = buttonColor,
@@ -92,6 +106,10 @@ fun SwingControlBar(
             contentPadding = PaddingValues(vertical = 14.dp, horizontal = 24.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
                 .minimumInteractiveComponentSize()
                 .testTag("swing_button")
         ) {
@@ -107,12 +125,18 @@ fun SwingControlBar(
             )
         }
 
-        Text(
-            text = stringResource(R.string.action_swing_hint),
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-            color = InkMuted,
-            textAlign = TextAlign.Center
-        )
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = ScoreboardSlate.copy(alpha = 0.42f)
+        ) {
+            Text(
+                text = stringResource(R.string.action_swing_hint),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
+                color = ChalkWhite,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
+            )
+        }
     }
 }
 

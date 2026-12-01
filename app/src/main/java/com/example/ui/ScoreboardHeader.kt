@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +34,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,13 +50,16 @@ import com.example.ui.theme.BoundaryGold
 import com.example.ui.theme.ChalkWhite
 import com.example.ui.theme.FourEmerald
 import com.example.ui.theme.InkBlack
-import com.example.ui.theme.PaperCream
-import com.example.ui.theme.PaperWarm
 import com.example.ui.theme.PitchTurfLight
 import com.example.ui.theme.ScoreboardSlate
-import com.example.ui.theme.ScoreboardSlateElevated
 import com.example.ui.theme.SixerOrange
 import com.example.ui.theme.WicketCrimson
+
+private val ScoreShadow = Shadow(
+    color = InkBlack.copy(alpha = 0.85f),
+    offset = Offset(1.5f, 1.5f),
+    blurRadius = 4f
+)
 
 @Composable
 fun ScoreboardHeader(
@@ -66,23 +70,23 @@ fun ScoreboardHeader(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Main chalkboard-slate scoreboard card with crisp ink border
+        // Transparent glass scoreboard floating cleanly over the stadium backdrop
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("scoreboard_card"),
             shape = RoundedCornerShape(18.dp),
-            color = ScoreboardSlate,
-            border = BorderStroke(2.5.dp, InkBlack),
-            shadowElevation = 4.dp
+            color = ScoreboardSlate.copy(alpha = 0.24f),
+            border = BorderStroke(1.5.dp, ChalkWhite.copy(alpha = 0.38f)),
+            shadowElevation = 0.dp
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Top row: Match identity + Mode badge + Sound & Restart buttons
+                // Top row: Mode badge + Match label + Sound & Restart buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -94,7 +98,7 @@ fun ScoreboardHeader(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = PitchTurfLight,
+                            color = PitchTurfLight.copy(alpha = 0.88f),
                             border = BorderStroke(1.5.dp, InkBlack)
                         ) {
                             Text(
@@ -106,16 +110,14 @@ fun ScoreboardHeader(
                         }
                         Text(
                             text = "${stringResource(R.string.scoreboard_you_label)} vs ${stringResource(R.string.scoreboard_bot_label)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ChalkWhite.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.labelSmall.copy(shadow = ScoreShadow),
+                            color = ChalkWhite,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         if (state.phase != PlayPhase.READY_TO_START) {
                             IconButton(
                                 onClick = onRestartClick,
@@ -147,13 +149,13 @@ fun ScoreboardHeader(
                                 contentDescription = stringResource(
                                     if (state.soundEnabled) R.string.cd_sound_on else R.string.cd_sound_off
                                 ),
-                                tint = if (state.soundEnabled) BoundaryGold else ChalkWhite.copy(alpha = 0.5f)
+                                tint = if (state.soundEnabled) BoundaryGold else ChalkWhite.copy(alpha = 0.65f)
                             )
                         }
                     }
                 }
 
-                // Middle row: Huge Runs/Wickets score + Overs + Run Rate + Best Score
+                // Middle row: Bold transparent-overlay Runs/Wickets score + Overs + Run Rate + Best Score
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -174,7 +176,8 @@ fun ScoreboardHeader(
                                 text = scoreStr,
                                 style = MaterialTheme.typography.displayMedium.copy(
                                     fontSize = 34.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    shadow = ScoreShadow
                                 ),
                                 color = ChalkWhite,
                                 modifier = Modifier.testTag("scoreboard_score_text")
@@ -182,8 +185,8 @@ fun ScoreboardHeader(
                         }
                         Text(
                             text = "(${state.mode.maxWickets}W)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ChalkWhite.copy(alpha = 0.65f),
+                            style = MaterialTheme.typography.labelSmall.copy(shadow = ScoreShadow),
+                            color = ChalkWhite.copy(alpha = 0.88f),
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
                     }
@@ -208,11 +211,11 @@ fun ScoreboardHeader(
                         )
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = ScoreboardSlateElevated,
-                            border = BorderStroke(1.dp, BoundaryGold.copy(alpha = 0.55f))
+                            color = ScoreboardSlate.copy(alpha = 0.25f),
+                            border = BorderStroke(1.dp, BoundaryGold.copy(alpha = 0.75f))
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -225,12 +228,18 @@ fun ScoreboardHeader(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
                                         text = stringResource(R.string.scoreboard_best_label),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            shadow = ScoreShadow
+                                        ),
                                         color = BoundaryGold
                                     )
                                     Text(
                                         text = "${state.bestScore}",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontSize = 14.sp,
+                                            shadow = ScoreShadow
+                                        ),
                                         color = ChalkWhite,
                                         modifier = Modifier.testTag("scoreboard_best_text")
                                     )
@@ -242,17 +251,18 @@ fun ScoreboardHeader(
             }
         }
 
-        // Current Over Ball-by-Ball Strip + Automated Bowler Delivery Indicator
+        // Transparent Current Over Strip + Automated Bowler Delivery Indicator
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            color = PaperWarm,
-            border = BorderStroke(1.5.dp, InkBlack)
+            color = ScoreboardSlate.copy(alpha = 0.20f),
+            border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.30f)),
+            shadowElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -262,8 +272,8 @@ fun ScoreboardHeader(
                 ) {
                     Text(
                         text = stringResource(R.string.scoreboard_this_over),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = InkBlack
+                        style = MaterialTheme.typography.labelSmall.copy(shadow = ScoreShadow),
+                        color = ChalkWhite
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                     for (slot in 0 until 6) {
@@ -276,7 +286,7 @@ fun ScoreboardHeader(
                 if (deliveryLabel != null && state.phase != PlayPhase.READY_TO_START) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = PaperCream,
+                        color = BoundaryGold.copy(alpha = 0.90f),
                         border = BorderStroke(1.dp, InkBlack)
                     ) {
                         Text(
@@ -301,12 +311,18 @@ private fun StatChip(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-            color = ChalkWhite.copy(alpha = 0.65f)
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.sp,
+                shadow = ScoreShadow
+            ),
+            color = ChalkWhite.copy(alpha = 0.85f)
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 15.sp,
+                shadow = ScoreShadow
+            ),
             color = ChalkWhite,
             modifier = Modifier.testTag(tag)
         )
@@ -316,27 +332,27 @@ private fun StatChip(
 @Composable
 private fun OverPipBubble(pip: OverBallPip?) {
     val bgColor = when {
-        pip == null -> PaperCream
+        pip == null -> ChalkWhite.copy(alpha = 0.16f)
         pip.isWicket -> WicketCrimson
         pip.runs == 6 -> SixerOrange
         pip.runs == 4 -> FourEmerald
         pip.runs > 0 -> BoundaryGold
-        else -> ChalkWhite
+        else -> ChalkWhite.copy(alpha = 0.90f)
     }
     val textColor = when {
-        pip == null -> InkBlack.copy(alpha = 0.25f)
+        pip == null -> ChalkWhite.copy(alpha = 0.5f)
         pip.isWicket || pip.runs == 6 || pip.runs == 4 -> ChalkWhite
         else -> InkBlack
     }
 
     Box(
         modifier = Modifier
-            .size(24.dp)
+            .size(23.dp)
             .clip(CircleShape)
             .background(bgColor)
             .border(
-                width = 1.5.dp,
-                color = if (pip == null) InkBlack.copy(alpha = 0.25f) else InkBlack,
+                width = 1.2.dp,
+                color = if (pip == null) ChalkWhite.copy(alpha = 0.45f) else InkBlack,
                 shape = CircleShape
             ),
         contentAlignment = Alignment.Center

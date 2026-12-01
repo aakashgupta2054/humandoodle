@@ -36,7 +36,7 @@ class CricketGameViewModel(
     private var gameLoopJob: Job? = null
 
     private var phaseElapsedSec = 0f
-    private var hasSwungThisBall = false
+    private var hitCheckCooldownSec = 0f
     private var pendingOutcome: ShotEvaluationResult? = null
     private var particleIdCounter = 0
 
@@ -74,7 +74,7 @@ class CricketGameViewModel(
 
     fun startNewMatch(mode: GameMode = _uiState.value.mode) {
         bowlingAlgorithm.reset()
-        hasSwungThisBall = false
+        hitCheckCooldownSec = 0f
         pendingOutcome = null
         chasingFielderId = null
         phaseElapsedSec = 0f
@@ -123,13 +123,35 @@ class CricketGameViewModel(
             return
         }
 
-        // Only allow swinging once per delivery during flight
-        if (state.phase != PlayPhase.BALL_IN_FLIGHT || hasSwungThisBall) {
+        // Practice / dry swing during bowler run-up or between balls: always animate bat immediately!
+        if (state.phase == PlayPhase.BOWLER_RUN_UP || state.phase == PlayPhase.BALL_RESULT_PAUSE) {
+            soundEngine.playWhiff()
+            _uiState.update {
+                it.copy(
+                    isSwinging = true,
+                    batSwingProgress = 0.01f
+                )
+            }
+            return
+        }
+
+        if (state.phase != PlayPhase.BALL_IN_FLIGHT) {
             return
         }
 
         val plan = state.currentDelivery ?: return
-        hasSwungThisBall = true
+
+        // Always swing the bat on every tap; gate only contact checks with a short 0.18s cooldown
+        if (hitCheckCooldownSec > 0f) {
+            _uiState.update {
+                it.copy(
+                    isSwinging = true,
+                    batSwingProgress = 0.01f
+                )
+            }
+            return
+        }
+        hitCheckCooldownSec = 0.18f
 
         val eval = shotEvaluator.evaluateSwing(state.ball.progress, plan)
         if (eval != null) {
@@ -156,7 +178,7 @@ class CricketGameViewModel(
             }
             launchHitBall(eval, state.ball.lateralX, state.ball.progress)
         } else {
-            // Whiffed! Animate bat swing, record early/late feedback, let ball continue to stumps
+            // Whiffed! Animate bat swing, record early/late feedback, let ball continue (player can swing again when it arrives!)
             soundEngine.playWhiff()
             val feedback = if (state.ball.progress < plan.idealHitProgress) {
                 TimingFeedback.TOO_EARLY
@@ -203,8 +225,8 @@ class CricketGameViewModel(
         }
 
         val crowdCheerDuration = when (eval.outcome) {
-            BallOutcome.SIX -> 1.50f
-            BallOutcome.FOUR -> 1.15f
+            BallOutcome.SIX -> 1.95f
+            BallOutcome.FOUR -> 1.50f
             else -> 0f
         }
         val crowdShout = when (eval.outcome) {
@@ -260,8 +282,8 @@ class CricketGameViewModel(
 
     private fun projectNormalizedScreen(lateralX: Float, z: Float): Pair<Float, Float> {
         val clampedZ = z.coerceIn(-0.2f, 1.15f)
-        val py = 0.30f + (0.84f - 0.30f) * clampedZ
-        val halfWidthAtZ = 0.095f + (0.28f - 0.095f) * clampedZ.coerceAtLeast(0.05f)
+        val py = 0.38f + (0.78f - 0.38f) * clampedZ
+        val halfWidthAtZ = 0.09f + (0.27f - 0.09f) * clampedZ.coerceAtLeast(0.05f)
         val px = 0.5f + lateralX * halfWidthAtZ
         return px to py
     }
@@ -284,10 +306,30 @@ class CricketGameViewModel(
     private fun tick(dt: Float) {
         val state = _uiState.value
         if (state.phase == PlayPhase.READY_TO_START || state.phase == PlayPhase.INNINGS_OVER) {
+            if (state.wicketShakeTimer > 0f || state.crowdCheerTimer > 0f || state.particles.isNotEmpty()) {
+                val settleParticles = state.particles.mapNotNull { p ->
+                    val ny = p.y + p.vy * dt
+                    val nx = p.x + p.vx * dt
+                    val nvy = p.vy + 1.35f * dt
+                    if (ny > 1.2f) null else p.copy(x = nx, y = ny, vy = nvy)
+                }
+                val settleCheer = (state.crowdCheerTimer - dt).coerceAtLeast(0f)
+                _uiState.update {
+                    it.copy(
+                        wicketShakeTimer = (it.wicketShakeTimer - dt).coerceAtLeast(0f),
+                        crowdCheerTimer = settleCheer,
+                        crowdShoutText = if (settleCheer > 0f) it.crowdShoutText else "",
+                        particles = settleParticles
+                    )
+                }
+            }
             return
         }
 
         phaseElapsedSec += dt
+        if (hitCheckCooldownSec > 0f) {
+            hitCheckCooldownSec = (hitCheckCooldownSec - dt).coerceAtLeast(0f)
+        }
 
         // Advance bat swing animation independently whenever active
         var nextSwinging = state.isSwinging
@@ -312,9 +354,10 @@ class CricketGameViewModel(
             emptyList()
         }
 
-        // Countdown crowd shout cheer timer
+        // Countdown crowd shout cheer & wicket screen-shake timers
         val nextCheerTimer = (state.crowdCheerTimer - dt).coerceAtLeast(0f)
         val nextShoutText = if (nextCheerTimer > 0f) state.crowdShoutText else ""
+        val nextShakeTimer = (state.wicketShakeTimer - dt).coerceAtLeast(0f)
 
         // Animate fielders chasing during BALL_HIT_FLYING, or jogging back to positions during run-up
         val updatedFielders = updateFielders(state.fielders, state.phase, dt)
@@ -328,7 +371,7 @@ class CricketGameViewModel(
                 val runProgress = (phaseElapsedSec / runUpDuration).coerceIn(0f, 1f)
                 if (runProgress >= 1f) {
                     val plan = bowlingAlgorithm.nextDelivery(state.runs, state.ballsBowled)
-                    hasSwungThisBall = false
+                    hitCheckCooldownSec = 0f
                     pendingOutcome = null
                     chasingFielderId = null
                     phaseElapsedSec = 0f
@@ -344,6 +387,7 @@ class CricketGameViewModel(
                             calloutBanner = "",
                             crowdCheerTimer = nextCheerTimer,
                             crowdShoutText = nextShoutText,
+                            wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
                             runningState = RunningBetweenWicketsState(),
                             particles = nextParticles,
@@ -366,6 +410,7 @@ class CricketGameViewModel(
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
                             crowdShoutText = nextShoutText,
+                            wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
                             runningState = RunningBetweenWicketsState(),
                             particles = nextParticles
@@ -393,6 +438,7 @@ class CricketGameViewModel(
                             it.copy(
                                 phase = PlayPhase.WICKET_SHATTER,
                                 stumpShatterProgress = 0.01f,
+                                wicketShakeTimer = 0.68f,
                                 isSwinging = nextSwinging,
                                 batSwingProgress = nextBatProgress,
                                 timingFeedback = TimingFeedback.MISSED,
@@ -400,7 +446,7 @@ class CricketGameViewModel(
                                 crowdCheerTimer = nextCheerTimer,
                                 crowdShoutText = nextShoutText,
                                 fielders = updatedFielders,
-                                particles = nextParticles,
+                                particles = nextParticles + createWicketImpactParticles(),
                                 ball = it.ball.copy(isVisible = false)
                             )
                         }
@@ -413,7 +459,8 @@ class CricketGameViewModel(
                             fielders = updatedFielders,
                             runningState = updatedRunning,
                             cheerTimer = nextCheerTimer,
-                            shoutText = nextShoutText
+                            shoutText = nextShoutText,
+                            shakeTimer = nextShakeTimer
                         )
                     }
                 } else {
@@ -423,6 +470,7 @@ class CricketGameViewModel(
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
                             crowdShoutText = nextShoutText,
+                            wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
                             particles = nextParticles,
                             ball = BallRenderState(
@@ -453,7 +501,8 @@ class CricketGameViewModel(
                     val outcome = pendingOutcome
                     pendingOutcome = null
                     if (outcome != null) {
-                        val finalFielders = if (outcome.outcome == BallOutcome.CAUGHT) {
+                        val isCaughtWicket = outcome.outcome == BallOutcome.CAUGHT
+                        val finalFielders = if (isCaughtWicket) {
                             soundEngine.playWicketClatter()
                             updatedFielders.map { f ->
                                 f.copy(isCelebrating = f.id == chasingFielderId, isChasing = false)
@@ -465,11 +514,12 @@ class CricketGameViewModel(
                             eval = outcome,
                             isSwinging = nextSwinging,
                             batProgress = nextBatProgress,
-                            particles = nextParticles,
+                            particles = if (isCaughtWicket) nextParticles + createWicketImpactParticles() else nextParticles,
                             fielders = finalFielders,
                             runningState = RunningBetweenWicketsState(),
                             cheerTimer = nextCheerTimer,
-                            shoutText = nextShoutText
+                            shoutText = nextShoutText,
+                            shakeTimer = if (isCaughtWicket) 0.55f else nextShakeTimer
                         )
                     }
                 } else {
@@ -479,6 +529,7 @@ class CricketGameViewModel(
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
                             crowdShoutText = nextShoutText,
+                            wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
                             runningState = updatedRunning,
                             particles = nextParticles,
@@ -489,7 +540,7 @@ class CricketGameViewModel(
             }
 
             PlayPhase.WICKET_SHATTER -> {
-                val shatterDuration = 0.75f
+                val shatterDuration = 0.88f
                 val t = (phaseElapsedSec / shatterDuration).coerceIn(0f, 1f)
                 if (t >= 1f) {
                     val outcome = pendingOutcome ?: ShotEvaluationResult(
@@ -508,12 +559,14 @@ class CricketGameViewModel(
                         fielders = updatedFielders,
                         runningState = RunningBetweenWicketsState(),
                         cheerTimer = nextCheerTimer,
-                        shoutText = nextShoutText
+                        shoutText = nextShoutText,
+                        shakeTimer = nextShakeTimer
                     )
                 } else {
                     _uiState.update {
                         it.copy(
                             stumpShatterProgress = t,
+                            wicketShakeTimer = nextShakeTimer,
                             isSwinging = nextSwinging,
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
@@ -535,6 +588,7 @@ class CricketGameViewModel(
                             phase = PlayPhase.BOWLER_RUN_UP,
                             bowlerRunUpProgress = 0f,
                             stumpShatterProgress = 0f,
+                            wicketShakeTimer = nextShakeTimer,
                             hitTrajectory = HitTrajectoryState(),
                             isSwinging = false,
                             batSwingProgress = 0f,
@@ -552,6 +606,7 @@ class CricketGameViewModel(
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
                             crowdShoutText = nextShoutText,
+                            wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
                             particles = nextParticles
                         )
@@ -559,7 +614,7 @@ class CricketGameViewModel(
                 }
             }
 
-            else -> Unit
+            PlayPhase.READY_TO_START, PlayPhase.INNINGS_OVER -> Unit
         }
     }
 
@@ -632,7 +687,8 @@ class CricketGameViewModel(
         fielders: List<FielderState>,
         runningState: RunningBetweenWicketsState,
         cheerTimer: Float,
-        shoutText: String
+        shoutText: String,
+        shakeTimer: Float
     ) {
         val state = _uiState.value
         val outcome = eval.outcome
@@ -686,12 +742,29 @@ class CricketGameViewModel(
                 runningState = runningState,
                 crowdCheerTimer = cheerTimer,
                 crowdShoutText = shoutText,
+                wicketShakeTimer = shakeTimer,
                 lastOutcome = outcome,
                 timingFeedback = eval.feedback,
                 calloutBanner = outcome.callout,
                 currentOverPips = updatedOverPips,
                 particles = particles,
                 partnershipStreak = newStreak
+            )
+        }
+    }
+
+    private fun createWicketImpactParticles(): List<ConfettiParticle> {
+        return List(14) {
+            val angle = Random.nextFloat() * Math.PI.toFloat() * 2f
+            val speed = 0.25f + Random.nextFloat() * 0.55f
+            ConfettiParticle(
+                id = ++particleIdCounter,
+                x = 0.5f + (Random.nextFloat() - 0.5f) * 0.08f,
+                y = 0.78f,
+                vx = cos(angle) * speed,
+                vy = sin(angle) * speed - 0.70f,
+                colorIndex = 3,
+                sizeDp = 5f + Random.nextFloat() * 4.5f
             )
         }
     }

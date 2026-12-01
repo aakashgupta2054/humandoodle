@@ -191,6 +191,7 @@ data class MatchUiState(
     val runningState: RunningBetweenWicketsState = RunningBetweenWicketsState(),
     val crowdCheerTimer: Float = 0f,
     val crowdShoutText: String = "",
+    val wicketShakeTimer: Float = 0f,
     val lastOutcome: BallOutcome? = null,
     val timingFeedback: TimingFeedback = TimingFeedback.NONE,
     val calloutBanner: String = "",
@@ -220,12 +221,12 @@ data class MatchUiState(
 
     companion object {
         fun defaultFielders(): List<FielderState> = listOf(
-            FielderState(id = 0, homeX = 0.14f, homeY = 0.42f), // Deep Cover / Mid-Off
-            FielderState(id = 1, homeX = 0.86f, homeY = 0.42f), // Deep Mid-On / Long-On
-            FielderState(id = 2, homeX = 0.12f, homeY = 0.65f), // Point / Extra Cover
-            FielderState(id = 3, homeX = 0.88f, homeY = 0.65f), // Square Leg / Mid-Wicket
-            FielderState(id = 4, homeX = 0.25f, homeY = 0.80f), // Third Man / Slip
-            FielderState(id = 5, homeX = 0.75f, homeY = 0.80f)  // Fine Leg
+            FielderState(id = 0, homeX = 0.14f, homeY = 0.46f), // Deep Cover / Mid-Off
+            FielderState(id = 1, homeX = 0.86f, homeY = 0.46f), // Deep Mid-On / Long-On
+            FielderState(id = 2, homeX = 0.12f, homeY = 0.61f), // Point / Extra Cover
+            FielderState(id = 3, homeX = 0.88f, homeY = 0.61f), // Square Leg / Mid-Wicket
+            FielderState(id = 4, homeX = 0.24f, homeY = 0.74f), // Third Man / Slip
+            FielderState(id = 5, homeX = 0.76f, homeY = 0.74f)  // Fine Leg
         )
     }
 }
