@@ -47,3 +47,9 @@ val IndiaGreen = Color(0xFF138808)
 val AustraliaGold = Color(0xFFF6C90E)
 val AustraliaGreen = Color(0xFF0D6E3D)
 val AustraliaGreenDark = Color(0xFF084B29)
+
+// Night Stadium & Floodlight Palette
+val NightSkyTop = Color(0xFF081226)
+val NightSkyMid = Color(0xFF122647)
+val NightSkyHorizon = Color(0xFF1E3A66)
+val FloodlightGlow = Color(0xFFFFF6CC)

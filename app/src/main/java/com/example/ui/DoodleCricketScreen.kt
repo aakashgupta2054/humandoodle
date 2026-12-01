@@ -19,20 +19,25 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.game.CricketGameViewModel
 import com.example.game.GameMode
 import com.example.game.MatchUiState
 import com.example.game.PlayPhase
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun DoodleCricketScreen(
@@ -97,6 +102,9 @@ fun DoodleCricketContent(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    var showFounderDialog by remember { mutableStateOf(false) }
+    var headerBottomDp by remember { mutableStateOf(166.dp) }
+
     val shakeIntensity = (state.wicketShakeTimer / 0.68f).coerceIn(0f, 1f)
     val shakePxX = if (state.wicketShakeTimer > 0f) {
         with(density) { (sin(state.wicketShakeTimer * 82f) * 14f * shakeIntensity).dp.toPx() }
@@ -119,12 +127,16 @@ fun DoodleCricketContent(
                 }
         ) {
             val isWideLayout = maxWidth >= 680.dp
+            val bannerTopDp = if (isWideLayout) 18.dp else (headerBottomDp + 4.dp)
+            // Keep the callout banner (SIX, FOUR, RUNS) cleanly above the stadium roof on all phones
+            val minStadiumRoofDp = if (isWideLayout) 96.dp else (bannerTopDp + 54.dp)
 
             // Full-bleed Doodle Cricket Stadium background covering the entire screen edge-to-edge
             DoodlePitchCanvas(
                 state = state,
                 onPitchTap = onPitchTap,
-                bannerTopPadding = if (isWideLayout) 24.dp else 156.dp,
+                bannerTopPadding = bannerTopDp,
+                minStadiumRoofDp = minStadiumRoofDp,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -133,7 +145,7 @@ fun DoodleCricketContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
                 if (isWideLayout) {
                     Row(
@@ -150,7 +162,8 @@ fun DoodleCricketContent(
                                 state = state,
                                 onSelectMode = onSelectMode,
                                 onStartMatch = onStartMatch,
-                                onChangeMode = onChangeMode
+                                onChangeMode = onChangeMode,
+                                onAppTitleClick = { showFounderDialog = true }
                             )
                         }
 
@@ -164,7 +177,8 @@ fun DoodleCricketContent(
                             ScoreboardHeader(
                                 state = state,
                                 onToggleSound = onToggleSound,
-                                onRestartClick = onRestartClick
+                                onRestartClick = onRestartClick,
+                                onAppTitleClick = { showFounderDialog = true }
                             )
                             SwingControlBar(
                                 state = state,
@@ -183,7 +197,15 @@ fun DoodleCricketContent(
                         ScoreboardHeader(
                             state = state,
                             onToggleSound = onToggleSound,
-                            onRestartClick = onRestartClick
+                            onRestartClick = onRestartClick,
+                            onAppTitleClick = { showFounderDialog = true },
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                val bottomPx = coords.positionInRoot().y + coords.size.height
+                                val measuredDp = with(density) { bottomPx.toDp() }
+                                if (measuredDp > 60.dp) {
+                                    headerBottomDp = measuredDp
+                                }
+                            }
                         )
 
                         Box(
@@ -196,7 +218,8 @@ fun DoodleCricketContent(
                                 state = state,
                                 onSelectMode = onSelectMode,
                                 onStartMatch = onStartMatch,
-                                onChangeMode = onChangeMode
+                                onChangeMode = onChangeMode,
+                                onAppTitleClick = { showFounderDialog = true }
                             )
                         }
 
@@ -208,6 +231,12 @@ fun DoodleCricketContent(
                 }
             }
         }
+
+        if (showFounderDialog) {
+            FounderInfoDialog(
+                onDismiss = { showFounderDialog = false }
+            )
+        }
     }
 }
 
@@ -217,6 +246,7 @@ private fun MatchOverlays(
     onSelectMode: (GameMode) -> Unit,
     onStartMatch: () -> Unit,
     onChangeMode: () -> Unit,
+    onAppTitleClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     when (state.phase) {
@@ -225,6 +255,7 @@ private fun MatchOverlays(
                 state = state,
                 onSelectMode = onSelectMode,
                 onStartMatch = onStartMatch,
+                onTitleClick = onAppTitleClick,
                 modifier = modifier
             )
         }

@@ -19,4 +19,18 @@
     <string name="subtitle_pick_mode">Time your swing against the automated bowler</string>
     <string name="innings_over_title">INNINGS OVER!</string>
     <string name="new_high_score_badge">NEW HIGH SCORE!</string>
+    <string name="founder_dialog_title">About Doodle Cricket</string>
+    <string name="founder_name_label">Founder</string>
+    <string name="founder_name_value">Aakash Gupta</string>
+    <string name="founder_role_label">Role</string>
+    <string name="founder_role_value">Software Engineer</string>
+    <string name="founder_date_label">Built On</string>
+    <string name="founder_date_value">December 1, 2026</string>
+    <string name="app_version_label">App Version</string>
+    <string name="founder_email_label">Email ID</string>
+    <string name="founder_email_value">aakashgupta2054@gmail.com</string>
+    <string name="founder_contact_note">Have any Android App or Website work? Feel free to contact me for app and website development projects!</string>
+    <string name="action_contact_email">Contact via Email</string>
+    <string name="action_close">Close</string>
+    <string name="cd_app_info">Open founder and developer details</string>
 </resources>

@@ -218,9 +218,25 @@ class CricketGameViewModel(
         chaseTargetX = clampedTargetX
         chaseTargetY = clampedTargetY
 
-        val newParticles = when (eval.outcome) {
-            BallOutcome.SIX -> createBurstParticles(count = 32, spread = 1.15f)
-            BallOutcome.FOUR -> createBurstParticles(count = 18, spread = 0.85f)
+        val skyFireworks = when (eval.outcome) {
+            BallOutcome.SIX -> createSkyFireworkBursts(
+                centers = listOf(
+                    0.16f to 0.18f,
+                    0.84f to 0.18f,
+                    0.27f to 0.23f,
+                    0.73f to 0.23f
+                ),
+                particlesPerBurst = 18,
+                spread = 0.34f
+            )
+            BallOutcome.FOUR -> createSkyFireworkBursts(
+                centers = listOf(
+                    0.18f to 0.20f,
+                    0.82f to 0.20f
+                ),
+                particlesPerBurst = 16,
+                spread = 0.28f
+            )
             else -> emptyList()
         }
 
@@ -275,7 +291,7 @@ class CricketGameViewModel(
                         isCelebrating = false
                     )
                 },
-                particles = newParticles
+                particles = skyFireworks
             )
         }
     }
@@ -307,12 +323,7 @@ class CricketGameViewModel(
         val state = _uiState.value
         if (state.phase == PlayPhase.READY_TO_START || state.phase == PlayPhase.INNINGS_OVER) {
             if (state.wicketShakeTimer > 0f || state.crowdCheerTimer > 0f || state.particles.isNotEmpty()) {
-                val settleParticles = state.particles.mapNotNull { p ->
-                    val ny = p.y + p.vy * dt
-                    val nx = p.x + p.vx * dt
-                    val nvy = p.vy + 1.35f * dt
-                    if (ny > 1.2f) null else p.copy(x = nx, y = ny, vy = nvy)
-                }
+                val settleParticles = advanceSkyParticles(state.particles, dt)
                 val settleCheer = (state.crowdCheerTimer - dt).coerceAtLeast(0f)
                 _uiState.update {
                     it.copy(
@@ -342,17 +353,8 @@ class CricketGameViewModel(
             }
         }
 
-        // Advance confetti particles
-        val nextParticles = if (state.particles.isNotEmpty()) {
-            state.particles.mapNotNull { p ->
-                val ny = p.y + p.vy * dt
-                val nx = p.x + p.vx * dt
-                val nvy = p.vy + 1.35f * dt
-                if (ny > 1.2f) null else p.copy(x = nx, y = ny, vy = nvy)
-            }
-        } else {
-            emptyList()
-        }
+        // Advance sky firework sparkles
+        val nextParticles = advanceSkyParticles(state.particles, dt)
 
         // Countdown crowd shout cheer & wicket screen-shake timers
         val nextCheerTimer = (state.crowdCheerTimer - dt).coerceAtLeast(0f)
@@ -446,7 +448,7 @@ class CricketGameViewModel(
                                 crowdCheerTimer = nextCheerTimer,
                                 crowdShoutText = nextShoutText,
                                 fielders = updatedFielders,
-                                particles = nextParticles + createWicketImpactParticles(),
+                                particles = emptyList(),
                                 ball = it.ball.copy(isVisible = false)
                             )
                         }
@@ -514,7 +516,7 @@ class CricketGameViewModel(
                             eval = outcome,
                             isSwinging = nextSwinging,
                             batProgress = nextBatProgress,
-                            particles = if (isCaughtWicket) nextParticles + createWicketImpactParticles() else nextParticles,
+                            particles = if (isCaughtWicket) emptyList() else nextParticles,
                             fielders = finalFielders,
                             runningState = RunningBetweenWicketsState(),
                             cheerTimer = nextCheerTimer,
@@ -722,6 +724,59 @@ class CricketGameViewModel(
             }
         }
 
+        // Check Half-Century (50, 150...) & Century (100, 200...) sky fireworks milestones!
+        val crossedCentury = !outcome.isWicket && (newRuns / 100) > (state.runs / 100)
+        val crossedFifty = !outcome.isWicket && !crossedCentury && (newRuns / 50) > (state.runs / 50)
+
+        val finalParticles: List<ConfettiParticle>
+        val finalCheerTimer: Float
+        val finalShoutText: String
+        val finalCallout: String
+
+        when {
+            crossedCentury -> {
+                val centuryRuns = (newRuns / 100) * 100
+                soundEngine.playSixCheer()
+                finalParticles = particles + createSkyFireworkBursts(
+                    centers = listOf(
+                        0.14f to 0.17f,
+                        0.27f to 0.23f,
+                        0.50f to 0.17f,
+                        0.73f to 0.23f,
+                        0.86f to 0.17f
+                    ),
+                    particlesPerBurst = 22,
+                    spread = 0.38f
+                )
+                finalCheerTimer = maxOf(cheerTimer, 3.0f)
+                finalShoutText = "$centuryRuns! CENTURY ROAR!!"
+                finalCallout = if (centuryRuns == 100) "100! CENTURY!!" else "$centuryRuns! CENTURY!!"
+            }
+            crossedFifty -> {
+                val fiftyRuns = (newRuns / 50) * 50
+                soundEngine.playSixCheer()
+                finalParticles = particles + createSkyFireworkBursts(
+                    centers = listOf(
+                        0.16f to 0.18f,
+                        0.28f to 0.23f,
+                        0.72f to 0.23f,
+                        0.84f to 0.18f
+                    ),
+                    particlesPerBurst = 20,
+                    spread = 0.34f
+                )
+                finalCheerTimer = maxOf(cheerTimer, 2.4f)
+                finalShoutText = if (fiftyRuns == 50) "50! HALF CENTURY!!" else "$fiftyRuns! MILESTONE!!"
+                finalCallout = if (fiftyRuns == 50) "50! HALF CENTURY!" else "$fiftyRuns! MILESTONE!"
+            }
+            else -> {
+                finalParticles = particles
+                finalCheerTimer = cheerTimer
+                finalShoutText = shoutText
+                finalCallout = outcome.callout
+            }
+        }
+
         phaseElapsedSec = 0f
         _uiState.update {
             it.copy(
@@ -740,49 +795,63 @@ class CricketGameViewModel(
                 hitTrajectory = HitTrajectoryState(active = false),
                 fielders = fielders,
                 runningState = runningState,
-                crowdCheerTimer = cheerTimer,
-                crowdShoutText = shoutText,
+                crowdCheerTimer = finalCheerTimer,
+                crowdShoutText = finalShoutText,
                 wicketShakeTimer = shakeTimer,
                 lastOutcome = outcome,
                 timingFeedback = eval.feedback,
-                calloutBanner = outcome.callout,
+                calloutBanner = finalCallout,
                 currentOverPips = updatedOverPips,
-                particles = particles,
+                particles = finalParticles,
                 partnershipStreak = newStreak
             )
         }
     }
 
-    private fun createWicketImpactParticles(): List<ConfettiParticle> {
-        return List(14) {
-            val angle = Random.nextFloat() * Math.PI.toFloat() * 2f
-            val speed = 0.25f + Random.nextFloat() * 0.55f
-            ConfettiParticle(
-                id = ++particleIdCounter,
-                x = 0.5f + (Random.nextFloat() - 0.5f) * 0.08f,
-                y = 0.78f,
-                vx = cos(angle) * speed,
-                vy = sin(angle) * speed - 0.70f,
-                colorIndex = 3,
-                sizeDp = 5f + Random.nextFloat() * 4.5f
-            )
+    private fun advanceSkyParticles(
+        particles: List<ConfettiParticle>,
+        dt: Float
+    ): List<ConfettiParticle> {
+        if (particles.isEmpty()) return emptyList()
+        val drag = (1f - 1.10f * dt).coerceIn(0.85f, 0.99f)
+        return particles.mapNotNull { p ->
+            val nx = p.x + p.vx * dt
+            val ny = p.y + p.vy * dt
+            val nvx = p.vx * drag
+            val nvy = (p.vy + 0.16f * dt) * drag
+            if (ny > 0.36f || ny < -0.04f || nx < -0.05f || nx > 1.05f || (hypot(nvx, nvy) < 0.018f && ny > 0.25f)) {
+                null
+            } else {
+                p.copy(x = nx, y = ny, vx = nvx, vy = nvy)
+            }
         }
     }
 
-    private fun createBurstParticles(count: Int, spread: Float): List<ConfettiParticle> {
-        return List(count) {
-            val angle = Random.nextFloat() * Math.PI.toFloat() * 2f
-            val speed = (0.35f + Random.nextFloat() * 0.75f) * spread
-            ConfettiParticle(
-                id = ++particleIdCounter,
-                x = 0.5f + (Random.nextFloat() - 0.5f) * 0.14f,
-                y = 0.42f + (Random.nextFloat() - 0.5f) * 0.08f,
-                vx = cos(angle) * speed,
-                vy = sin(angle) * speed - 0.55f,
-                colorIndex = Random.nextInt(5),
-                sizeDp = 6f + Random.nextFloat() * 6f
-            )
+    private fun createSkyFireworkBursts(
+        centers: List<Pair<Float, Float>>,
+        particlesPerBurst: Int,
+        spread: Float
+    ): List<ConfettiParticle> {
+        val result = ArrayList<ConfettiParticle>(centers.size * particlesPerBurst)
+        centers.forEach { (cx, cy) ->
+            repeat(particlesPerBurst) { i ->
+                val baseAngle = (i.toFloat() / particlesPerBurst.toFloat()) * Math.PI.toFloat() * 2f
+                val angle = baseAngle + (Random.nextFloat() - 0.5f) * 0.28f
+                val speed = (0.35f + Random.nextFloat() * 0.65f) * spread
+                result.add(
+                    ConfettiParticle(
+                        id = ++particleIdCounter,
+                        x = cx,
+                        y = cy,
+                        vx = cos(angle) * speed,
+                        vy = sin(angle) * speed * 0.55f - 0.04f,
+                        colorIndex = Random.nextInt(5),
+                        sizeDp = 5f + Random.nextFloat() * 5f
+                    )
+                )
+            }
         }
+        return result
     }
 
     override fun onCleared() {

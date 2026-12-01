@@ -219,6 +219,9 @@ data class MatchUiState(
     val ballsRemaining: Int?
         get() = mode.maxBalls?.let { (it - ballsBowled).coerceAtLeast(0) }
 
+    val isNightTime: Boolean
+        get() = (runs / 50) % 2 == 1
+
     companion object {
         fun defaultFielders(): List<FielderState> = listOf(
             FielderState(id = 0, homeX = 0.14f, homeY = 0.46f), // Deep Cover / Mid-Off

@@ -139,4 +139,16 @@ class DoodleCricketGameTest {
         assertEquals(4, state.ballsRemaining)
         assertEquals(6, state.fielders.size)
     }
+
+    @Test
+    fun `day and night cycle toggles every 50 runs`() {
+        assertEquals(false, MatchUiState(runs = 0).isNightTime)
+        assertEquals(false, MatchUiState(runs = 49).isNightTime)
+        assertEquals(true, MatchUiState(runs = 50).isNightTime)
+        assertEquals(true, MatchUiState(runs = 99).isNightTime)
+        assertEquals(false, MatchUiState(runs = 100).isNightTime)
+        assertEquals(false, MatchUiState(runs = 149).isNightTime)
+        assertEquals(true, MatchUiState(runs = 150).isNightTime)
+        assertEquals(false, MatchUiState(runs = 200).isNightTime)
+    }
 }

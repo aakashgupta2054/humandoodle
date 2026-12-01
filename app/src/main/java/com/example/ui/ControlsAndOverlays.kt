@@ -1,5 +1,11 @@
 package com.example.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -9,20 +15,29 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SportsCricket
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -39,12 +54,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.example.BuildConfig
 import com.example.R
 import com.example.game.GameMode
 import com.example.game.MatchUiState
@@ -52,6 +71,7 @@ import com.example.game.PlayPhase
 import com.example.ui.theme.BoundaryGold
 import com.example.ui.theme.ChalkWhite
 import com.example.ui.theme.FourEmerald
+import com.example.ui.theme.IndiaBlue
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.InkMuted
 import com.example.ui.theme.PaperCream
@@ -89,7 +109,7 @@ fun SwingControlBar(
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Button(
             onClick = onSwingClick,
@@ -103,7 +123,7 @@ fun SwingControlBar(
                 disabledContentColor = InkMuted
             ),
             border = BorderStroke(2.5.dp, InkBlack),
-            contentPadding = PaddingValues(vertical = 14.dp, horizontal = 24.dp),
+            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 20.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
@@ -116,12 +136,12 @@ fun SwingControlBar(
             Icon(
                 imageVector = Icons.Filled.SportsCricket,
                 contentDescription = stringResource(R.string.cd_swing_button),
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.size(10.dp))
             Text(
                 text = if (inSweetSpot) "SWING NOW!" else stringResource(R.string.action_swing_bat),
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp)
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp)
             )
         }
 
@@ -140,15 +160,17 @@ fun SwingControlBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StartMatchOverlay(
     state: MatchUiState,
     onSelectMode: (GameMode) -> Unit,
     onStartMatch: () -> Unit,
+    onTitleClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier.padding(16.dp),
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -161,14 +183,20 @@ fun StartMatchOverlay(
             shadowElevation = 10.dp
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Surface(
+                    onClick = onTitleClick,
                     shape = RoundedCornerShape(50),
                     color = PitchTurfLight,
-                    border = BorderStroke(2.dp, InkBlack)
+                    border = BorderStroke(2.dp, InkBlack),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("start_title_info_button")
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -186,6 +214,12 @@ fun StartMatchOverlay(
                             style = MaterialTheme.typography.titleLarge,
                             color = InkBlack
                         )
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = stringResource(R.string.cd_app_info),
+                            tint = InkBlack,
+                            modifier = Modifier.size(17.dp)
+                        )
                     }
                 }
 
@@ -196,10 +230,11 @@ fun StartMatchOverlay(
                     textAlign = TextAlign.Center
                 )
 
-                // Match Mode Chips
-                Row(
+                // Match Mode Chips wrap smoothly on narrow or compact phones
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     GameMode.entries.forEach { mode ->
                         val selected = state.mode == mode
@@ -241,7 +276,7 @@ fun StartMatchOverlay(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                            .padding(horizontal = 8.dp, vertical = 9.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         ScoringLegendItem("6", "Sweet Spot", SixerOrange)
@@ -259,7 +294,7 @@ fun StartMatchOverlay(
                         contentColor = ChalkWhite
                     ),
                     border = BorderStroke(2.5.dp, InkBlack),
-                    contentPadding = PaddingValues(vertical = 14.dp),
+                    contentPadding = PaddingValues(vertical = 13.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
@@ -277,6 +312,217 @@ fun StartMatchOverlay(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun FounderInfoDialog(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val founderEmail = stringResource(R.string.founder_email_value)
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .testTag("founder_info_dialog"),
+            shape = RoundedCornerShape(24.dp),
+            color = PaperCream,
+            border = BorderStroke(3.dp, InkBlack),
+            shadowElevation = 14.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = IndiaBlue,
+                    border = BorderStroke(2.dp, InkBlack)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SportsCricket,
+                            contentDescription = null,
+                            tint = ChalkWhite,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.founder_dialog_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ChalkWhite
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = PaperWarm,
+                    border = BorderStroke(1.5.dp, InkBlack)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FounderDetailRow(
+                            icon = Icons.Filled.Person,
+                            label = stringResource(R.string.founder_name_label),
+                            value = stringResource(R.string.founder_name_value)
+                        )
+                        FounderDetailRow(
+                            icon = Icons.Filled.Code,
+                            label = stringResource(R.string.founder_role_label),
+                            value = stringResource(R.string.founder_role_value)
+                        )
+                        FounderDetailRow(
+                            icon = Icons.Filled.CalendarMonth,
+                            label = stringResource(R.string.founder_date_label),
+                            value = stringResource(R.string.founder_date_value)
+                        )
+                        FounderDetailRow(
+                            icon = Icons.Filled.Verified,
+                            label = stringResource(R.string.app_version_label),
+                            value = "v${BuildConfig.VERSION_NAME}"
+                        )
+                        FounderDetailRow(
+                            icon = Icons.Filled.Email,
+                            label = stringResource(R.string.founder_email_label),
+                            value = founderEmail
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = BoundaryGold.copy(alpha = 0.25f),
+                    border = BorderStroke(1.5.dp, InkBlack.copy(alpha = 0.7f))
+                ) {
+                    Text(
+                        text = stringResource(R.string.founder_contact_note),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkBlack,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, InkBlack),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("founder_close_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_close),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = InkBlack
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("mailto:$founderEmail")
+                                putExtra(Intent.EXTRA_SUBJECT, "App / Website Inquiry - Doodle Cricket")
+                            }
+                            runCatching {
+                                context.startActivity(mailIntent)
+                            }.onFailure {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                clipboard?.setPrimaryClip(ClipData.newPlainText("Founder Email", founderEmail))
+                                Toast.makeText(
+                                    context,
+                                    "Email copied: $founderEmail",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PitchTurfDeep,
+                            contentColor = ChalkWhite
+                        ),
+                        border = BorderStroke(2.dp, InkBlack),
+                        modifier = Modifier
+                            .weight(1.5f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("founder_email_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Email,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = stringResource(R.string.action_contact_email),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FounderDetailRow(
+    icon: ImageVector,
+    label: String,
+    value: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = BoundaryGold,
+            border = BorderStroke(1.2.dp, InkBlack)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = InkBlack,
+                modifier = Modifier
+                    .padding(6.dp)
+                    .size(16.dp)
+            )
+        }
+        Column {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = InkMuted
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = InkBlack
+            )
         }
     }
 }
@@ -319,7 +565,7 @@ fun InningsOverOverlay(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier.padding(16.dp),
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
@@ -333,9 +579,11 @@ fun InningsOverOverlay(
             shadowElevation = 12.dp
         ) {
             Column(
-                modifier = Modifier.padding(22.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = stringResource(R.string.innings_over_title),
