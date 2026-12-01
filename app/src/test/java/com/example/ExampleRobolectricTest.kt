@@ -46,6 +46,8 @@ class ExampleRobolectricTest {
                     onSetSoundEnabled = {},
                     onSetCommentaryEnabled = {},
                     onSetAllAudioEnabled = {},
+                    onPauseToggle = {},
+                    onResumeClick = {},
                     onRestartClick = {},
                     onSelectMode = {},
                     onStartMatch = { started = true },
@@ -79,6 +81,8 @@ class ExampleRobolectricTest {
                     onSetSoundEnabled = {},
                     onSetCommentaryEnabled = {},
                     onSetAllAudioEnabled = {},
+                    onPauseToggle = {},
+                    onResumeClick = {},
                     onRestartClick = {},
                     onSelectMode = {},
                     onStartMatch = {},
@@ -89,8 +93,42 @@ class ExampleRobolectricTest {
 
         composeRule.onNodeWithText("18 / 1").assertIsDisplayed()
         composeRule.onNodeWithText("0.5/2").assertIsDisplayed()
+        composeRule.onNodeWithTag("pause_button").assertIsDisplayed()
         composeRule.onNodeWithTag("swing_button").performClick()
         assertTrue(swung)
+    }
+
+    @Test
+    fun `paused match displays pause overlay and triggers resume`() {
+        var resumed = false
+        composeRule.setContent {
+            DoodleCricketTheme {
+                DoodleCricketContent(
+                    state = MatchUiState(
+                        mode = GameMode.ENDLESS,
+                        phase = PlayPhase.BALL_IN_FLIGHT,
+                        runs = 24,
+                        wickets = 0,
+                        isPaused = true
+                    ),
+                    onPitchTap = {},
+                    onSwingClick = {},
+                    onSetSoundEnabled = {},
+                    onSetCommentaryEnabled = {},
+                    onSetAllAudioEnabled = {},
+                    onPauseToggle = { resumed = true },
+                    onResumeClick = { resumed = true },
+                    onRestartClick = {},
+                    onSelectMode = {},
+                    onStartMatch = {},
+                    onChangeMode = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("paused_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("resume_button").performClick()
+        assertTrue(resumed)
     }
 
     @Test
@@ -104,6 +142,8 @@ class ExampleRobolectricTest {
                     onSetSoundEnabled = {},
                     onSetCommentaryEnabled = {},
                     onSetAllAudioEnabled = {},
+                    onPauseToggle = {},
+                    onResumeClick = {},
                     onRestartClick = {},
                     onSelectMode = {},
                     onStartMatch = {},

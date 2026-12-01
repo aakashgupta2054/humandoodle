@@ -181,6 +181,7 @@ data class MatchUiState(
     val isNewBest: Boolean = false,
     val soundEnabled: Boolean = true,
     val commentaryEnabled: Boolean = true,
+    val isPaused: Boolean = false,
     val bowlerRunUpProgress: Float = 0f,
     val batSwingProgress: Float = 0f, // 0f = ready stance, 0f..1f = swinging arc
     val isSwinging: Boolean = false,

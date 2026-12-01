@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -119,7 +120,7 @@ fun SwingControlBar(
     ) {
         Button(
             onClick = onSwingClick,
-            enabled = state.phase != PlayPhase.INNINGS_OVER,
+            enabled = state.phase != PlayPhase.INNINGS_OVER && !state.isPaused,
             interactionSource = interactionSource,
             shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
@@ -884,6 +885,151 @@ fun InningsOverOverlay(
                         Text(
                             text = stringResource(R.string.action_play_again),
                             style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GamePausedOverlay(
+    state: MatchUiState,
+    onResume: () -> Unit,
+    onRestart: () -> Unit,
+    onChangeMode: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier
+                .widthIn(max = 400.dp)
+                .fillMaxWidth()
+                .testTag("paused_overlay"),
+            shape = RoundedCornerShape(24.dp),
+            color = PaperCream.copy(alpha = 0.97f),
+            border = BorderStroke(3.dp, InkBlack),
+            shadowElevation = 12.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = BoundaryGold,
+                    border = BorderStroke(2.dp, InkBlack)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Pause,
+                            contentDescription = null,
+                            tint = InkBlack,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.game_paused_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkBlack
+                        )
+                    }
+                }
+
+                Text(
+                    text = "${state.runs} / ${state.wickets}",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = ScoreboardSlate
+                )
+                Text(
+                    text = "Overs: ${state.oversText} (${state.mode.label})",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = InkMuted
+                )
+
+                Text(
+                    text = stringResource(R.string.pause_match_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkMuted,
+                    textAlign = TextAlign.Center
+                )
+
+                Button(
+                    onClick = onResume,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PitchTurfDeep,
+                        contentColor = ChalkWhite
+                    ),
+                    border = BorderStroke(2.5.dp, InkBlack),
+                    contentPadding = PaddingValues(vertical = 13.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("resume_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(R.string.action_resume),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onChangeMode,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, InkBlack),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("pause_change_mode_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_change_mode),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = InkBlack
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onRestart,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, InkBlack),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("pause_restart_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = null,
+                            tint = InkBlack,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = stringResource(R.string.cd_restart_match),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = InkBlack
                         )
                     }
                 }

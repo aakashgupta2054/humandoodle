@@ -27,6 +27,8 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +73,7 @@ private val ScoreShadow = Shadow(
 fun ScoreboardHeader(
     state: MatchUiState,
     onToggleSound: () -> Unit,
+    onPauseToggle: () -> Unit,
     onRestartClick: () -> Unit,
     onAppTitleClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -159,6 +162,33 @@ fun ScoreboardHeader(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (state.phase != PlayPhase.READY_TO_START &&
+                                state.phase != PlayPhase.INNINGS_OVER
+                            ) {
+                                IconButton(
+                                    onClick = onPauseToggle,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(36.dp)
+                                        .testTag("pause_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (state.isPaused) {
+                                            Icons.Filled.PlayArrow
+                                        } else {
+                                            Icons.Filled.Pause
+                                        },
+                                        contentDescription = stringResource(
+                                            if (state.isPaused) {
+                                                R.string.cd_resume_match
+                                            } else {
+                                                R.string.cd_pause_match
+                                            }
+                                        ),
+                                        tint = if (state.isPaused) BoundaryGold else ChalkWhite
+                                    )
+                                }
+                            }
                             if (state.phase != PlayPhase.READY_TO_START) {
                                 IconButton(
                                     onClick = onRestartClick,

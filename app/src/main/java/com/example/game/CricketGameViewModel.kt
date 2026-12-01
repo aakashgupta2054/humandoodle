@@ -143,8 +143,26 @@ class CricketGameViewModel(
         }
     }
 
+    fun pauseMatch() {
+        val current = _uiState.value
+        if (current.phase != PlayPhase.READY_TO_START &&
+            current.phase != PlayPhase.INNINGS_OVER &&
+            !current.isPaused
+        ) {
+            commentaryEngine.stop()
+            _uiState.update { it.copy(isPaused = true) }
+        }
+    }
+
+    fun resumeMatch() {
+        if (_uiState.value.isPaused) {
+            _uiState.update { it.copy(isPaused = false) }
+        }
+    }
+
     fun swingBat() {
         val state = _uiState.value
+        if (state.isPaused) return
 
         // Allow tapping pitch on READY_TO_START to immediately jump into the match
         if (state.phase == PlayPhase.READY_TO_START) {
@@ -274,10 +292,10 @@ class CricketGameViewModel(
             BallOutcome.FOUR -> 2.15f
             else -> 0f
         }
-        val crowdShout = when (eval.outcome) {
+        when (eval.outcome) {
             BallOutcome.SIX -> commentaryEngine.speakSixCommentary()
             BallOutcome.FOUR -> commentaryEngine.speakFourCommentary()
-            else -> ""
+            else -> Unit
         }
 
         val runsToSprint = if (!eval.outcome.isWicket && eval.outcome.runs in 1..3) {
@@ -294,8 +312,8 @@ class CricketGameViewModel(
                 timingFeedback = eval.feedback,
                 calloutBanner = eval.outcome.callout,
                 crowdCheerTimer = crowdCheerDuration,
-                commentaryTimer = crowdCheerDuration,
-                crowdShoutText = crowdShout,
+                commentaryTimer = 0f,
+                crowdShoutText = "",
                 ball = it.ball.copy(isVisible = false),
                 hitTrajectory = HitTrajectoryState(
                     active = true,
@@ -351,6 +369,7 @@ class CricketGameViewModel(
 
     private fun tick(dt: Float) {
         val state = _uiState.value
+        if (state.isPaused) return
         if (state.phase == PlayPhase.READY_TO_START || state.phase == PlayPhase.INNINGS_OVER) {
             if (state.wicketShakeTimer > 0f || state.crowdCheerTimer > 0f || state.commentaryTimer > 0f || state.particles.isNotEmpty()) {
                 val settleParticles = advanceSkyParticles(state.particles, dt)
@@ -469,7 +488,7 @@ class CricketGameViewModel(
                     val passEval = shotEvaluator.evaluateBallPassingStumps(pos.lateralX)
                     if (passEval.outcome == BallOutcome.BOWLED) {
                         soundEngine.playWicketClatter()
-                        val outBubble = commentaryEngine.speakOutCommentary(isCaught = false)
+                        commentaryEngine.speakOutCommentary(isCaught = false)
                         pendingOutcome = passEval
                         phaseElapsedSec = 0f
                         _uiState.update {
@@ -482,8 +501,8 @@ class CricketGameViewModel(
                                 timingFeedback = TimingFeedback.MISSED,
                                 calloutBanner = "BOWLED!",
                                 crowdCheerTimer = 0f,
-                                commentaryTimer = 2.60f,
-                                crowdShoutText = outBubble,
+                                commentaryTimer = 0f,
+                                crowdShoutText = "",
                                 fielders = updatedFielders,
                                 particles = emptyList(),
                                 ball = it.ball.copy(isVisible = false)
@@ -552,10 +571,8 @@ class CricketGameViewModel(
                         } else {
                             updatedFielders.map { it.copy(isChasing = false) }
                         }
-                        val outBubble = if (isCaughtWicket) {
+                        if (isCaughtWicket) {
                             commentaryEngine.speakOutCommentary(isCaught = true)
-                        } else {
-                            nextShoutText
                         }
                         commitBallOutcome(
                             eval = outcome,
@@ -565,8 +582,8 @@ class CricketGameViewModel(
                             fielders = finalFielders,
                             runningState = RunningBetweenWicketsState(),
                             cheerTimer = if (isCaughtWicket) 0f else nextCheerTimer,
-                            commentaryTimer = if (isCaughtWicket) 2.60f else nextCommentaryTimer,
-                            shoutText = outBubble,
+                            commentaryTimer = 0f,
+                            shoutText = "",
                             shakeTimer = if (isCaughtWicket) 0.55f else nextShakeTimer
                         )
                     }
@@ -790,7 +807,7 @@ class CricketGameViewModel(
             crossedCentury -> {
                 val centuryRuns = (newRuns / 100) * 100
                 soundEngine.playSixCheer()
-                val milestoneBubble = commentaryEngine.speakMilestoneCommentary(isCentury = true)
+                commentaryEngine.speakMilestoneCommentary(isCentury = true)
                 finalParticles = particles + createSkyFireworkBursts(
                     centers = listOf(
                         0.14f to 0.17f,
@@ -803,14 +820,14 @@ class CricketGameViewModel(
                     spread = 0.38f
                 )
                 finalCheerTimer = maxOf(cheerTimer, 3.2f)
-                finalCommentaryTimer = maxOf(commentaryTimer, 3.2f)
-                finalShoutText = milestoneBubble
+                finalCommentaryTimer = 0f
+                finalShoutText = ""
                 finalCallout = if (centuryRuns == 100) "100! CENTURY!!" else "$centuryRuns! CENTURY!!"
             }
             crossedFifty -> {
                 val fiftyRuns = (newRuns / 50) * 50
                 soundEngine.playSixCheer()
-                val milestoneBubble = commentaryEngine.speakMilestoneCommentary(isCentury = false)
+                commentaryEngine.speakMilestoneCommentary(isCentury = false)
                 finalParticles = particles + createSkyFireworkBursts(
                     centers = listOf(
                         0.16f to 0.18f,
@@ -822,8 +839,8 @@ class CricketGameViewModel(
                     spread = 0.34f
                 )
                 finalCheerTimer = maxOf(cheerTimer, 2.7f)
-                finalCommentaryTimer = maxOf(commentaryTimer, 2.7f)
-                finalShoutText = milestoneBubble
+                finalCommentaryTimer = 0f
+                finalShoutText = ""
                 finalCallout = if (fiftyRuns == 50) "50! HALF CENTURY!" else "$fiftyRuns! MILESTONE!"
             }
             else -> {

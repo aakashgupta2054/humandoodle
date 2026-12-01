@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,9 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.game.CricketGameViewModel
@@ -42,6 +46,20 @@ fun DoodleCricketScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val view = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Automatically pause the active match on screen lock or when backgrounded
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                viewModel.pauseMatch()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     // Tactile haptic feedback on boundary hits
     LaunchedEffect(state.phase, state.calloutBanner) {
@@ -55,10 +73,14 @@ fun DoodleCricketScreen(
         }
     }
 
-    // Pressing system back during an active match or innings summary returns cleanly to mode selection
+    // Pressing system back resumes if paused, or returns to mode selection
     if (state.phase != PlayPhase.READY_TO_START) {
         BackHandler {
-            viewModel.returnToModeSelect()
+            if (state.isPaused) {
+                viewModel.resumeMatch()
+            } else {
+                viewModel.returnToModeSelect()
+            }
         }
     }
 
@@ -74,6 +96,10 @@ fun DoodleCricketScreen(
         onSetSoundEnabled = viewModel::setSoundEnabled,
         onSetCommentaryEnabled = viewModel::setCommentaryEnabled,
         onSetAllAudioEnabled = viewModel::setAllAudioEnabled,
+        onPauseToggle = {
+            if (state.isPaused) viewModel.resumeMatch() else viewModel.pauseMatch()
+        },
+        onResumeClick = viewModel::resumeMatch,
         onRestartClick = { viewModel.startNewMatch(state.mode) },
         onSelectMode = viewModel::selectMode,
         onStartMatch = { viewModel.startNewMatch(state.mode) },
@@ -89,6 +115,8 @@ fun DoodleCricketContent(
     onSetSoundEnabled: (Boolean) -> Unit,
     onSetCommentaryEnabled: (Boolean) -> Unit,
     onSetAllAudioEnabled: (Boolean) -> Unit,
+    onPauseToggle: () -> Unit,
+    onResumeClick: () -> Unit,
     onRestartClick: () -> Unit,
     onSelectMode: (GameMode) -> Unit,
     onStartMatch: () -> Unit,
@@ -112,7 +140,7 @@ fun DoodleCricketContent(
             // Full-bleed Doodle Cricket Stadium background covering the entire screen edge-to-edge
             DoodlePitchCanvas(
                 state = state,
-                onPitchTap = onPitchTap,
+                onPitchTap = if (state.isPaused) ({}) else onPitchTap,
                 bannerTopPadding = bannerTopDp,
                 minStadiumRoofDp = minStadiumRoofDp,
                 modifier = Modifier.fillMaxSize()
@@ -140,6 +168,8 @@ fun DoodleCricketContent(
                                 state = state,
                                 onSelectMode = onSelectMode,
                                 onStartMatch = onStartMatch,
+                                onResumeClick = onResumeClick,
+                                onRestartClick = onRestartClick,
                                 onChangeMode = onChangeMode,
                                 onAppTitleClick = { showFounderDialog = true }
                             )
@@ -155,6 +185,7 @@ fun DoodleCricketContent(
                             ScoreboardHeader(
                                 state = state,
                                 onToggleSound = { showAudioDialog = true },
+                                onPauseToggle = onPauseToggle,
                                 onRestartClick = onRestartClick,
                                 onAppTitleClick = { showFounderDialog = true }
                             )
@@ -175,6 +206,7 @@ fun DoodleCricketContent(
                         ScoreboardHeader(
                             state = state,
                             onToggleSound = { showAudioDialog = true },
+                            onPauseToggle = onPauseToggle,
                             onRestartClick = onRestartClick,
                             onAppTitleClick = { showFounderDialog = true },
                             modifier = Modifier.onGloballyPositioned { coords ->
@@ -196,6 +228,8 @@ fun DoodleCricketContent(
                                 state = state,
                                 onSelectMode = onSelectMode,
                                 onStartMatch = onStartMatch,
+                                onResumeClick = onResumeClick,
+                                onRestartClick = onRestartClick,
                                 onChangeMode = onChangeMode,
                                 onAppTitleClick = { showFounderDialog = true }
                             )
@@ -234,12 +268,14 @@ private fun MatchOverlays(
     state: MatchUiState,
     onSelectMode: (GameMode) -> Unit,
     onStartMatch: () -> Unit,
+    onResumeClick: () -> Unit,
+    onRestartClick: () -> Unit,
     onChangeMode: () -> Unit,
     onAppTitleClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    when (state.phase) {
-        PlayPhase.READY_TO_START -> {
+    when {
+        state.phase == PlayPhase.READY_TO_START -> {
             StartMatchOverlay(
                 state = state,
                 onSelectMode = onSelectMode,
@@ -248,7 +284,7 @@ private fun MatchOverlays(
                 modifier = modifier
             )
         }
-        PlayPhase.INNINGS_OVER -> {
+        state.phase == PlayPhase.INNINGS_OVER -> {
             InningsOverOverlay(
                 state = state,
                 onPlayAgain = onStartMatch,
@@ -256,6 +292,14 @@ private fun MatchOverlays(
                 modifier = modifier
             )
         }
-        else -> Unit
+        state.isPaused -> {
+            GamePausedOverlay(
+                state = state,
+                onResume = onResumeClick,
+                onRestart = onRestartClick,
+                onChangeMode = onChangeMode,
+                modifier = modifier
+            )
+        }
     }
 }

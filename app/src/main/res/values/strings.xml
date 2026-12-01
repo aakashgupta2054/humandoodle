@@ -41,4 +41,9 @@
     <string name="audio_commentary_subtitle">Voice commentary on 4s, 6s &amp; milestones</string>
     <string name="audio_mute_all">Mute Both</string>
     <string name="audio_enable_all">Enable Both</string>
+    <string name="cd_pause_match">Pause game</string>
+    <string name="cd_resume_match">Resume game</string>
+    <string name="game_paused_title">GAME PAUSED</string>
+    <string name="action_resume">RESUME</string>
+    <string name="pause_match_hint">Take a breather! Tap Resume to continue playing.</string>
 </resources>

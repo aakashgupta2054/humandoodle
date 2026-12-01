@@ -165,4 +165,11 @@ class DoodleCricketGameTest {
         assertEquals(BallOutcome.SIX, six.outcome)
         assertTrue(six.hitTargetZ < -0.5f)
     }
+
+    @Test
+    fun `match state defaults to unpaused and toggles pause cleanly`() {
+        val state = MatchUiState(runs = 12)
+        assertEquals(false, state.isPaused)
+        assertEquals(true, state.copy(isPaused = true).isPaused)
+    }
 }

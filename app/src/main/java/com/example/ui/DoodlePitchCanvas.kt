@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,7 +70,6 @@ import com.example.ui.theme.InkBlack
 import com.example.ui.theme.NightSkyHorizon
 import com.example.ui.theme.NightSkyMid
 import com.example.ui.theme.NightSkyTop
-import com.example.ui.theme.NotebookGridBlue
 import com.example.ui.theme.PaperCream
 import com.example.ui.theme.PitchClay
 import com.example.ui.theme.PitchClayShadow
@@ -111,6 +109,8 @@ fun DoodlePitchCanvas(
 ) {
     val tapRipples = remember { mutableStateListOf<TapRipple>() }
     var frameNanos by remember { mutableLongStateOf(0L) }
+    val currentOnPitchTap by rememberUpdatedState(onPitchTap)
+    val currentIsPaused by rememberUpdatedState(state.isPaused)
     val nightFactor by animateFloatAsState(
         targetValue = if (state.isNightTime) 1f else 0f,
         animationSpec = tween(durationMillis = 1100),
@@ -133,8 +133,10 @@ fun DoodlePitchCanvas(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    tapRipples.add(TapRipple(down.position, System.nanoTime()))
-                    onPitchTap()
+                    if (!currentIsPaused) {
+                        tapRipples.add(TapRipple(down.position, System.nanoTime()))
+                        currentOnPitchTap()
+                    }
                 }
             }
     ) {
@@ -159,7 +161,7 @@ fun DoodlePitchCanvas(
                 return Offset(px, py)
             }
 
-            // 1. Stadium Sky (Day <-> Night every 50 runs) & Subtle Sketchbook Grid
+            // 1. Stadium Sky (Day <-> Night every 50 runs)
             val skyTopColor = lerp(StadiumSkyTop, NightSkyTop, nightFactor)
             val skyMidColor = lerp(SkyBlueDoodle, NightSkyMid, nightFactor)
             val skyBottomColor = lerp(PaperCream, NightSkyHorizon, nightFactor)
@@ -172,19 +174,6 @@ fun DoodlePitchCanvas(
                 size = Size(w, horizonY)
             )
 
-            val gridStep = 28.dp.toPx()
-            val gridAlpha = 0.28f * (1f - nightFactor * 0.68f)
-            var gx = 0f
-            while (gx < w) {
-                drawLine(
-                    color = NotebookGridBlue.copy(alpha = gridAlpha),
-                    start = Offset(gx, 0f),
-                    end = Offset(gx, stadiumRoofY),
-                    strokeWidth = 1.dp.toPx()
-                )
-                gx += gridStep
-            }
-
             if (nightFactor > 0.05f) {
                 drawNightStars(
                     w = w,
@@ -194,21 +183,22 @@ fun DoodlePitchCanvas(
             }
 
             // Visible open sky band between scoreboard header and stadium roof
-            val skySafeTopY = (bannerTopPadding.toPx() - 24.dp.toPx()).coerceAtLeast(h * 0.08f)
-            val cloudY = ((skySafeTopY + stadiumRoofY) * 0.48f)
-                .coerceIn(h * 0.12f, (stadiumRoofY - 16.dp.toPx()).coerceAtLeast(h * 0.12f))
+            val skySafeTopY = (bannerTopPadding.toPx() - 4.dp.toPx()).coerceAtLeast(h * 0.08f)
+            val skyOpenBottomY = (stadiumRoofY - 10.dp.toPx()).coerceAtLeast(skySafeTopY + 24.dp.toPx())
+            val cloudY = (skySafeTopY + (skyOpenBottomY - skySafeTopY) * 0.52f)
+                .coerceIn(h * 0.10f, (stadiumRoofY - 14.dp.toPx()).coerceAtLeast(h * 0.10f))
 
-            // Doodle Clouds & Stadium Floodlight Towers (lights turn ON at night!)
+            // Fluffy Doodle Clouds & Stadium Floodlight Towers (lights turn ON at night!)
             val leftTowerBase = Offset(w * 0.08f, stadiumRoofY + 6.dp.toPx())
             val rightTowerBase = Offset(w * 0.92f, stadiumRoofY + 6.dp.toPx())
             drawDoodleCloud(
-                center = Offset(w * 0.22f, cloudY),
-                radius = w * 0.085f,
+                center = Offset(w * 0.21f, cloudY),
+                radius = (w * 0.050f).coerceIn(15.dp.toPx(), 21.dp.toPx()),
                 nightFactor = nightFactor
             )
             drawDoodleCloud(
-                center = Offset(w * 0.77f, (cloudY + 4.dp.toPx()).coerceAtMost(stadiumRoofY - 12.dp.toPx())),
-                radius = w * 0.095f,
+                center = Offset(w * 0.78f, (cloudY + 3.dp.toPx()).coerceAtMost(stadiumRoofY - 13.dp.toPx())),
+                radius = (w * 0.056f).coerceIn(17.dp.toPx(), 23.dp.toPx()),
                 nightFactor = nightFactor
             )
             drawStadiumFloodlight(base = leftTowerBase, w = w, h = h, lightOnFactor = nightFactor)
@@ -568,35 +558,6 @@ fun DoodlePitchCanvas(
                 }
             }
         }
-
-        // Comedy Commentary & Shout Bubble tucked neatly by the stadium stands on 4s, 6s, milestones & outs
-        AnimatedVisibility(
-            visible = (state.commentaryTimer > 0f || state.crowdCheerTimer > 0f) && state.crowdShoutText.isNotEmpty(),
-            enter = fadeIn() + scaleIn(spring(dampingRatio = 0.55f)),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 10.dp, end = 10.dp, top = minStadiumRoofDp - 14.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = BoundaryGold,
-                border = BorderStroke(1.8.dp, InkBlack),
-                shadowElevation = 4.dp,
-                modifier = Modifier
-                    .widthIn(max = 265.dp)
-                    .testTag("crowd_shout_badge")
-            ) {
-                Text(
-                    text = state.crowdShoutText,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = InkBlack,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-        }
     }
 }
 
@@ -786,25 +747,103 @@ private fun DrawScope.drawNightStars(w: Float, maxSkyY: Float, alpha: Float) {
     }
 }
 
+private fun buildCloudPath(cx: Float, cy: Float, r: Float): Path {
+    return Path().apply {
+        val baseY = cy + r * 0.34f
+        val leftX = cx - r * 0.96f
+        val rightX = cx + r * 0.96f
+
+        moveTo(leftX, baseY)
+        // Left rounded puff
+        cubicTo(
+            cx - r * 1.28f, baseY - r * 0.02f,
+            cx - r * 1.22f, cy - r * 0.24f,
+            cx - r * 0.72f, cy - r * 0.22f
+        )
+        // Left-center shoulder puff
+        cubicTo(
+            cx - r * 0.68f, cy - r * 0.56f,
+            cx - r * 0.32f, cy - r * 0.62f,
+            cx - r * 0.18f, cy - r * 0.42f
+        )
+        // Tall fluffy main center dome
+        cubicTo(
+            cx - r * 0.06f, cy - r * 0.84f,
+            cx + r * 0.46f, cy - r * 0.82f,
+            cx + r * 0.48f, cy - r * 0.32f
+        )
+        // Right rounded puff
+        cubicTo(
+            cx + r * 0.86f, cy - r * 0.34f,
+            cx + r * 1.22f, cy - r * 0.06f,
+            rightX, baseY
+        )
+        // Gently curved fluffy cloud belly
+        quadraticTo(cx, baseY + r * 0.09f, leftX, baseY)
+        close()
+    }
+}
+
 private fun DrawScope.drawDoodleCloud(center: Offset, radius: Float, nightFactor: Float) {
-    val strokeW = 1.8.dp.toPx()
-    val cloudColor = lerp(ChalkWhite.copy(alpha = 0.9f), Color(0xFF3E557B).copy(alpha = 0.62f), nightFactor)
-    drawCircle(cloudColor, radius * 0.55f, Offset(center.x - radius * 0.45f, center.y + radius * 0.1f))
-    drawCircle(cloudColor, radius * 0.72f, Offset(center.x, center.y - radius * 0.08f))
-    drawCircle(cloudColor, radius * 0.52f, Offset(center.x + radius * 0.48f, center.y + radius * 0.12f))
-    drawOval(
-        color = cloudColor,
-        topLeft = Offset(center.x - radius * 0.85f, center.y),
-        size = Size(radius * 1.7f, radius * 0.6f)
+    val cloudPath = buildCloudPath(center.x, center.y, radius)
+    val shadowPath = buildCloudPath(center.x + radius * 0.04f, center.y + radius * 0.11f, radius)
+
+    val shadowColor = lerp(
+        Color(0xFFA9D1EA).copy(alpha = 0.55f),
+        Color(0xFF1A2845).copy(alpha = 0.48f),
+        nightFactor
+    )
+    drawPath(path = shadowPath, color = shadowColor)
+
+    val topTint = lerp(
+        ChalkWhite.copy(alpha = 0.98f),
+        Color(0xFF6B85B0).copy(alpha = 0.78f),
+        nightFactor
+    )
+    val bottomTint = lerp(
+        Color(0xFFDDF0FA).copy(alpha = 0.95f),
+        Color(0xFF3E5378).copy(alpha = 0.72f),
+        nightFactor
+    )
+    drawPath(
+        path = cloudPath,
+        brush = Brush.verticalGradient(
+            colors = listOf(topTint, bottomTint),
+            startY = center.y - radius * 0.85f,
+            endY = center.y + radius * 0.42f
+        )
+    )
+
+    // Soft top-dome highlight so the puffs feel pillowy and bright
+    val highlightColor = lerp(
+        ChalkWhite.copy(alpha = 0.75f),
+        Color(0xFF9AB4DE).copy(alpha = 0.35f),
+        nightFactor
     )
     drawArc(
-        color = InkBlack.copy(alpha = 0.25f),
-        startAngle = 190f,
-        sweepAngle = 160f,
+        color = highlightColor,
+        startAngle = 205f,
+        sweepAngle = 110f,
         useCenter = false,
-        topLeft = Offset(center.x - radius * 0.72f, center.y - radius * 0.8f),
-        size = Size(radius * 1.44f, radius * 1.2f),
-        style = Stroke(width = strokeW, cap = StrokeCap.Round)
+        topLeft = Offset(center.x - radius * 0.06f, center.y - radius * 0.62f),
+        size = Size(radius * 0.46f, radius * 0.40f),
+        style = Stroke(width = (radius * 0.11f).coerceAtLeast(1.8.dp.toPx()), cap = StrokeCap.Round)
+    )
+
+    // Crisp hand-drawn doodle outline matching the rest of the stadium art
+    val outlineColor = lerp(
+        InkBlack.copy(alpha = 0.38f),
+        Color(0xFF9BB6DF).copy(alpha = 0.42f),
+        nightFactor
+    )
+    drawPath(
+        path = cloudPath,
+        color = outlineColor,
+        style = Stroke(
+            width = 1.6.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
     )
 }
 
