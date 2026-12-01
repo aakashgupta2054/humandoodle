@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -150,7 +152,7 @@ fun DoodlePitchCanvas(
             val nearHalfW = w * 0.27f
 
             fun projectPitch(lateralX: Float, z: Float): Offset {
-                val clampedZ = z.coerceIn(-0.4f, 1.25f)
+                val clampedZ = z.coerceIn(-0.95f, 1.25f)
                 val py = farCreaseY + (nearCreaseY - farCreaseY) * clampedZ
                 val halfWidthAtZ = farHalfW + (nearHalfW - farHalfW) * clampedZ.coerceAtLeast(0.05f)
                 val px = (w * 0.5f) + lateralX * halfWidthAtZ
@@ -255,24 +257,12 @@ fun DoodlePitchCanvas(
                 }
             }
 
-            // Night stadium ambience + warm floodlight spotlight cones sweeping across stands & turf
+            // Subtle night stadium ambience (floodlight towers stay lit ON without spotlight focus cones)
             if (nightFactor > 0.02f) {
                 drawRect(
-                    color = NightSkyTop.copy(alpha = 0.26f * nightFactor),
+                    color = NightSkyTop.copy(alpha = 0.22f * nightFactor),
                     topLeft = Offset(0f, stadiumRoofY),
                     size = Size(w, h - stadiumRoofY)
-                )
-                drawFloodlightBeam(
-                    towerTop = Offset(leftTowerBase.x, leftTowerBase.y - h * 0.13f),
-                    targetCenter = Offset(w * 0.44f, h * 0.72f),
-                    beamSpread = w * 0.48f,
-                    intensity = nightFactor
-                )
-                drawFloodlightBeam(
-                    towerTop = Offset(rightTowerBase.x, rightTowerBase.y - h * 0.13f),
-                    targetCenter = Offset(w * 0.56f, h * 0.72f),
-                    beamSpread = w * 0.48f,
-                    intensity = nightFactor
                 )
             }
 
@@ -426,34 +416,34 @@ fun DoodlePitchCanvas(
                 )
             }
 
-            // 9. Hit Ball Flight Arc
+            // 9. Hit Ball Flight Arc (visibly crosses boundary rope on 4 & soars over stands on 6!)
             if (state.hitTrajectory.active) {
                 val ht = state.hitTrajectory
                 val t = ht.progress
                 val curX = ht.startX + (ht.endX - ht.startX) * t
                 val curZ = ht.startZ + (ht.endZ - ht.startZ) * t
                 val curPos = projectPitch(curX, curZ)
-                val arcHeight = 4f * ht.peakHeight * t * (1f - t) * 230.dp.toPx()
-                val scale = (1.15f - 0.65f * t).coerceIn(0.35f, 1.15f)
+                val arcHeight = if (ht.isFour) {
+                    // Two-bounce racing skimmer crossing right over the white boundary rope
+                    abs(sin(t * PI.toFloat() * 2.1f)) * (1f - t * 0.45f) * ht.peakHeight * 145.dp.toPx()
+                } else {
+                    4f * ht.peakHeight * t * (1f - t) * 245.dp.toPx()
+                }
+                val scale = (1.15f - 0.52f * t).coerceIn(0.46f, 1.15f)
                 val ballRadius = 9.dp.toPx() * scale
 
-                val startScreen = projectPitch(ht.startX, ht.startZ)
-                drawLine(
-                    color = if (ht.isSix) SixerOrange.copy(alpha = 0.7f) else BoundaryGold.copy(alpha = 0.7f),
-                    start = startScreen,
-                    end = Offset(curPos.x, curPos.y - arcHeight),
-                    strokeWidth = 3.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
-                )
+                val ballDrawCenter = Offset(curPos.x, curPos.y - arcHeight)
 
-                drawOval(
-                    color = InkBlack.copy(alpha = 0.18f),
-                    topLeft = Offset(curPos.x - ballRadius * 0.8f, curPos.y - ballRadius * 0.3f),
-                    size = Size(ballRadius * 1.6f, ballRadius * 0.6f)
-                )
+                if (curPos.y >= horizonY) {
+                    drawOval(
+                        color = InkBlack.copy(alpha = 0.20f),
+                        topLeft = Offset(curPos.x - ballRadius * 0.8f, curPos.y - ballRadius * 0.3f),
+                        size = Size(ballRadius * 1.6f, ballRadius * 0.6f)
+                    )
+                }
 
                 drawCricketBall(
-                    center = Offset(curPos.x, curPos.y - arcHeight),
+                    center = ballDrawCenter,
                     radius = ballRadius,
                     rotationDeg = t * 1080f
                 )
@@ -586,19 +576,23 @@ fun DoodlePitchCanvas(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 10.dp, top = minStadiumRoofDp - 14.dp)
+                .padding(start = 10.dp, end = 10.dp, top = minStadiumRoofDp - 14.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = BoundaryGold,
                 border = BorderStroke(1.8.dp, InkBlack),
                 shadowElevation = 4.dp,
-                modifier = Modifier.testTag("crowd_shout_badge")
+                modifier = Modifier
+                    .widthIn(max = 265.dp)
+                    .testTag("crowd_shout_badge")
             ) {
                 Text(
                     text = state.crowdShoutText,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = InkBlack,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
@@ -675,33 +669,6 @@ private fun DrawScope.drawStadiumFloodlight(
             }
         }
     }
-}
-
-private fun DrawScope.drawFloodlightBeam(
-    towerTop: Offset,
-    targetCenter: Offset,
-    beamSpread: Float,
-    intensity: Float
-) {
-    val beamPath = Path().apply {
-        moveTo(towerTop.x - 10.dp.toPx(), towerTop.y)
-        lineTo(towerTop.x + 10.dp.toPx(), towerTop.y)
-        lineTo(targetCenter.x + beamSpread * 0.55f, targetCenter.y)
-        lineTo(targetCenter.x - beamSpread * 0.55f, targetCenter.y)
-        close()
-    }
-    drawPath(
-        path = beamPath,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                FloodlightGlow.copy(alpha = 0.24f * intensity),
-                FloodlightGlow.copy(alpha = 0.10f * intensity),
-                Color.Transparent
-            ),
-            startY = towerTop.y,
-            endY = targetCenter.y
-        )
-    )
 }
 
 private fun DrawScope.drawStadiumStands(

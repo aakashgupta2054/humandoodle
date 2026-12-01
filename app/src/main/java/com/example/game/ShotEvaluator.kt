@@ -29,25 +29,25 @@ class ShotEvaluator(
         // (the ball keeps coming, though the player already burned their swing for this delivery)
         return when {
             absDelta <= 0.048f -> {
-                // Dead-center sweet spot -> Lofted SIX!
-                val side = if (delta < 0f) -0.45f else 0.45f
+                // Dead-center sweet spot -> Lofted SIX soaring over the boundary & stands!
+                val side = if (delta < 0f) -1.55f else 1.55f
                 ShotEvaluationResult(
                     outcome = BallOutcome.SIX,
                     feedback = TimingFeedback.PERFECT,
-                    hitTargetX = side + (random.nextFloat() - 0.5f) * 0.5f,
-                    hitTargetZ = -0.35f,
-                    peakHeight = 0.92f
+                    hitTargetX = side + (random.nextFloat() - 0.5f) * 0.8f,
+                    hitTargetZ = -0.68f,
+                    peakHeight = 1.05f
                 )
             }
             absDelta <= 0.098f -> {
-                // Crisp timing -> Racing Boundary FOUR!
-                val direction = if (delta < 0f) -2.35f else 2.35f
+                // Crisp timing -> Racing Boundary FOUR crossing past the white boundary rope!
+                val direction = if (delta < 0f) -3.15f else 3.15f
                 ShotEvaluationResult(
                     outcome = BallOutcome.FOUR,
                     feedback = TimingFeedback.GREAT,
-                    hitTargetX = direction + (random.nextFloat() - 0.5f) * 0.35f,
-                    hitTargetZ = 0.10f + random.nextFloat() * 0.18f,
-                    peakHeight = 0.28f
+                    hitTargetX = direction + (random.nextFloat() - 0.5f) * 0.55f,
+                    hitTargetZ = -0.14f - random.nextFloat() * 0.06f,
+                    peakHeight = 0.24f
                 )
             }
             absDelta <= 0.148f -> {

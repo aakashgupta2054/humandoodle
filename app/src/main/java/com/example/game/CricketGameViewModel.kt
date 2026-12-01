@@ -3,6 +3,7 @@ package com.example.game
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.ComedyCommentaryEngine
 import com.example.audio.CricketSoundEngine
 import com.example.data.CricketPreferences
 import com.example.data.CricketPreferencesRepository
@@ -26,6 +27,7 @@ class CricketGameViewModel(
 
     private val preferencesRepository = CricketPreferencesRepository(application)
     private val soundEngine = CricketSoundEngine()
+    private val commentaryEngine = ComedyCommentaryEngine(application)
     private val bowlingAlgorithm = BowlingAlgorithm()
     private val shotEvaluator = ShotEvaluator()
 
@@ -50,6 +52,7 @@ class CricketGameViewModel(
             preferencesRepository.preferencesFlow.collect { prefs ->
                 cachedPreferences = prefs
                 soundEngine.enabled = prefs.soundEnabled
+                commentaryEngine.enabled = prefs.soundEnabled
                 _uiState.update { state ->
                     state.copy(
                         soundEnabled = prefs.soundEnabled,
@@ -94,6 +97,7 @@ class CricketGameViewModel(
         gameLoopJob?.cancel()
         gameLoopJob = null
         chasingFielderId = null
+        commentaryEngine.stop()
         _uiState.update {
             MatchUiState(
                 mode = it.mode,
@@ -108,6 +112,7 @@ class CricketGameViewModel(
     fun toggleSound() {
         val next = !_uiState.value.soundEnabled
         soundEngine.enabled = next
+        commentaryEngine.enabled = next
         _uiState.update { it.copy(soundEnabled = next) }
         viewModelScope.launch {
             preferencesRepository.setSoundEnabled(next)
@@ -241,13 +246,13 @@ class CricketGameViewModel(
         }
 
         val crowdCheerDuration = when (eval.outcome) {
-            BallOutcome.SIX -> 1.95f
-            BallOutcome.FOUR -> 1.50f
+            BallOutcome.SIX -> 2.60f
+            BallOutcome.FOUR -> 2.15f
             else -> 0f
         }
         val crowdShout = when (eval.outcome) {
-            BallOutcome.SIX -> "CROWD ROARS! SIX!!"
-            BallOutcome.FOUR -> "AUDIENCE CHEERS! FOUR!!"
+            BallOutcome.SIX -> commentaryEngine.speakSixCommentary()
+            BallOutcome.FOUR -> commentaryEngine.speakFourCommentary()
             else -> ""
         }
 
@@ -492,7 +497,8 @@ class CricketGameViewModel(
             PlayPhase.BALL_HIT_FLYING -> {
                 val runsCount = pendingOutcome?.outcome?.runs ?: 0
                 val flightDuration = when {
-                    state.hitTrajectory.isSix -> 1.00f
+                    state.hitTrajectory.isSix -> 1.06f
+                    state.hitTrajectory.isFour -> 0.88f
                     runsCount >= 3 -> 1.15f
                     runsCount == 2 -> 0.95f
                     runsCount == 1 -> 0.78f
@@ -737,6 +743,7 @@ class CricketGameViewModel(
             crossedCentury -> {
                 val centuryRuns = (newRuns / 100) * 100
                 soundEngine.playSixCheer()
+                val milestoneBubble = commentaryEngine.speakMilestoneCommentary(isCentury = true)
                 finalParticles = particles + createSkyFireworkBursts(
                     centers = listOf(
                         0.14f to 0.17f,
@@ -748,13 +755,14 @@ class CricketGameViewModel(
                     particlesPerBurst = 22,
                     spread = 0.38f
                 )
-                finalCheerTimer = maxOf(cheerTimer, 3.0f)
-                finalShoutText = "$centuryRuns! CENTURY ROAR!!"
+                finalCheerTimer = maxOf(cheerTimer, 3.2f)
+                finalShoutText = milestoneBubble
                 finalCallout = if (centuryRuns == 100) "100! CENTURY!!" else "$centuryRuns! CENTURY!!"
             }
             crossedFifty -> {
                 val fiftyRuns = (newRuns / 50) * 50
                 soundEngine.playSixCheer()
+                val milestoneBubble = commentaryEngine.speakMilestoneCommentary(isCentury = false)
                 finalParticles = particles + createSkyFireworkBursts(
                     centers = listOf(
                         0.16f to 0.18f,
@@ -765,8 +773,8 @@ class CricketGameViewModel(
                     particlesPerBurst = 20,
                     spread = 0.34f
                 )
-                finalCheerTimer = maxOf(cheerTimer, 2.4f)
-                finalShoutText = if (fiftyRuns == 50) "50! HALF CENTURY!!" else "$fiftyRuns! MILESTONE!!"
+                finalCheerTimer = maxOf(cheerTimer, 2.7f)
+                finalShoutText = milestoneBubble
                 finalCallout = if (fiftyRuns == 50) "50! HALF CENTURY!" else "$fiftyRuns! MILESTONE!"
             }
             else -> {
@@ -857,5 +865,6 @@ class CricketGameViewModel(
     override fun onCleared() {
         super.onCleared()
         gameLoopJob?.cancel()
+        commentaryEngine.shutdown()
     }
 }

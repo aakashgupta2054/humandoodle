@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -36,8 +35,6 @@ import com.example.game.CricketGameViewModel
 import com.example.game.GameMode
 import com.example.game.MatchUiState
 import com.example.game.PlayPhase
-import kotlin.math.cos
-import kotlin.math.sin
 
 @Composable
 fun DoodleCricketScreen(
@@ -46,18 +43,11 @@ fun DoodleCricketScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val view = LocalView.current
 
-    // Tactile haptic buzz on boundary hits or wicket shatter
+    // Tactile haptic feedback on boundary hits
     LaunchedEffect(state.phase, state.calloutBanner) {
         if (state.phase == PlayPhase.BALL_HIT_FLYING) {
             val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 HapticFeedbackConstants.CONFIRM
-            } else {
-                HapticFeedbackConstants.LONG_PRESS
-            }
-            view.performHapticFeedback(code)
-        } else if (state.phase == PlayPhase.WICKET_SHATTER) {
-            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                HapticFeedbackConstants.REJECT
             } else {
                 HapticFeedbackConstants.LONG_PRESS
             }
@@ -105,26 +95,9 @@ fun DoodleCricketContent(
     var showFounderDialog by remember { mutableStateOf(false) }
     var headerBottomDp by remember { mutableStateOf(166.dp) }
 
-    val shakeIntensity = (state.wicketShakeTimer / 0.68f).coerceIn(0f, 1f)
-    val shakePxX = if (state.wicketShakeTimer > 0f) {
-        with(density) { (sin(state.wicketShakeTimer * 82f) * 14f * shakeIntensity).dp.toPx() }
-    } else 0f
-    val shakePxY = if (state.wicketShakeTimer > 0f) {
-        with(density) { (cos(state.wicketShakeTimer * 68f) * 11f * shakeIntensity).dp.toPx() }
-    } else 0f
-    val shakeRotation = if (state.wicketShakeTimer > 0f) {
-        sin(state.wicketShakeTimer * 56f) * 1.15f * shakeIntensity
-    } else 0f
-
     Box(modifier = modifier.fillMaxSize()) {
         BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationX = shakePxX
-                    translationY = shakePxY
-                    rotationZ = shakeRotation
-                }
+            modifier = Modifier.fillMaxSize()
         ) {
             val isWideLayout = maxWidth >= 680.dp
             val bannerTopDp = if (isWideLayout) 18.dp else (headerBottomDp + 4.dp)

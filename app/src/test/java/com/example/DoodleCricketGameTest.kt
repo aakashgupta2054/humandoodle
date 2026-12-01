@@ -151,4 +151,18 @@ class DoodleCricketGameTest {
         assertEquals(true, MatchUiState(runs = 150).isNightTime)
         assertEquals(false, MatchUiState(runs = 200).isNightTime)
     }
+
+    @Test
+    fun `four and six trajectories travel past the boundary rope`() {
+        val evaluator = ShotEvaluator(Random(42))
+        val plan = DeliveryPlan(DeliveryType.FAST_STRAIGHT, 1.0f, 0f, 0f, 0.90f)
+
+        val four = evaluator.evaluateSwing(ballProgress = 0.83f, plan = plan)!!
+        assertEquals(BallOutcome.FOUR, four.outcome)
+        assertTrue(four.hitTargetZ < -0.05f)
+
+        val six = evaluator.evaluateSwing(ballProgress = 0.90f, plan = plan)!!
+        assertEquals(BallOutcome.SIX, six.outcome)
+        assertTrue(six.hitTargetZ < -0.5f)
+    }
 }
