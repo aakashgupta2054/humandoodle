@@ -1,0 +1,443 @@
+package com.example.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SportsCricket
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.game.GameMode
+import com.example.game.MatchUiState
+import com.example.game.PlayPhase
+import com.example.ui.theme.BoundaryGold
+import com.example.ui.theme.ChalkWhite
+import com.example.ui.theme.FourEmerald
+import com.example.ui.theme.InkBlack
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.PaperCream
+import com.example.ui.theme.PaperWarm
+import com.example.ui.theme.PitchTurfDeep
+import com.example.ui.theme.PitchTurfLight
+import com.example.ui.theme.ScoreboardSlate
+import com.example.ui.theme.SixerOrange
+import com.example.ui.theme.WicketCrimson
+
+@Composable
+fun SwingControlBar(
+    state: MatchUiState,
+    onSwingClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val inSweetSpot = state.ball.inHitZone && state.phase == PlayPhase.BALL_IN_FLIGHT
+    val buttonColor by animateColorAsState(
+        targetValue = when {
+            inSweetSpot && state.ball.sweetSpotProximity > 0.65f -> SixerOrange
+            inSweetSpot -> FourEmerald
+            else -> BoundaryGold
+        },
+        label = "swing_btn_color"
+    )
+    val contentColor = if (inSweetSpot) ChalkWhite else InkBlack
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Button(
+            onClick = onSwingClick,
+            enabled = state.phase != PlayPhase.INNINGS_OVER,
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = buttonColor,
+                contentColor = contentColor,
+                disabledContainerColor = PaperWarm,
+                disabledContentColor = InkMuted
+            ),
+            border = BorderStroke(2.5.dp, InkBlack),
+            contentPadding = PaddingValues(vertical = 14.dp, horizontal = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .testTag("swing_button")
+        ) {
+            Icon(
+                imageVector = Icons.Filled.SportsCricket,
+                contentDescription = stringResource(R.string.cd_swing_button),
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.size(10.dp))
+            Text(
+                text = if (inSweetSpot) "SWING NOW!" else stringResource(R.string.action_swing_bat),
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp)
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.action_swing_hint),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+            color = InkMuted,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+fun StartMatchOverlay(
+    state: MatchUiState,
+    onSelectMode: (GameMode) -> Unit,
+    onStartMatch: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = PaperCream.copy(alpha = 0.96f),
+            border = BorderStroke(3.dp, InkBlack),
+            shadowElevation = 10.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = PitchTurfLight,
+                    border = BorderStroke(2.dp, InkBlack)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SportsCricket,
+                            contentDescription = null,
+                            tint = InkBlack,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.title_doodle_cricket),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = InkBlack
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.subtitle_pick_mode),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = InkMuted,
+                    textAlign = TextAlign.Center
+                )
+
+                // Match Mode Chips
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                ) {
+                    GameMode.entries.forEach { mode ->
+                        val selected = state.mode == mode
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectMode(mode) },
+                            label = {
+                                Text(
+                                    text = mode.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = ScoreboardSlate,
+                                selectedLabelColor = ChalkWhite,
+                                containerColor = PaperWarm,
+                                labelColor = InkBlack
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = InkBlack,
+                                selectedBorderColor = InkBlack
+                            ),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("mode_chip_${mode.name.lowercase()}")
+                        )
+                    }
+                }
+
+                // Quick Rules & Scoring Strip
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PaperWarm,
+                    border = BorderStroke(1.5.dp, InkBlack.copy(alpha = 0.6f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        ScoringLegendItem("6", "Sweet Spot", SixerOrange)
+                        ScoringLegendItem("4", "Great", FourEmerald)
+                        ScoringLegendItem("1-3", "Good", BoundaryGold)
+                        ScoringLegendItem("W", "Miss/Edge", WicketCrimson)
+                    }
+                }
+
+                Button(
+                    onClick = onStartMatch,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PitchTurfDeep,
+                        contentColor = ChalkWhite
+                    ),
+                    border = BorderStroke(2.5.dp, InkBlack),
+                    contentPadding = PaddingValues(vertical = 14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("play_ball_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(R.string.action_play_ball),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScoringLegendItem(
+    badge: String,
+    label: String,
+    color: androidx.compose.ui.graphics.Color
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = color,
+            border = BorderStroke(1.5.dp, InkBlack)
+        ) {
+            Text(
+                text = badge,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = if (color == BoundaryGold) InkBlack else ChalkWhite,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            color = InkBlack
+        )
+    }
+}
+
+@Composable
+fun InningsOverOverlay(
+    state: MatchUiState,
+    onPlayAgain: () -> Unit,
+    onChangeMode: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .testTag("innings_over_card"),
+            shape = RoundedCornerShape(24.dp),
+            color = PaperCream.copy(alpha = 0.97f),
+            border = BorderStroke(3.dp, InkBlack),
+            shadowElevation = 12.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.innings_over_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = WicketCrimson
+                )
+
+                if (state.isNewBest) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = BoundaryGold,
+                        border = BorderStroke(1.5.dp, InkBlack)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.EmojiEvents,
+                                contentDescription = null,
+                                tint = InkBlack,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.new_high_score_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkBlack
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = "${state.runs} / ${state.wickets}",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = ScoreboardSlate
+                )
+                Text(
+                    text = "in ${state.oversText} overs (${state.mode.label})",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = InkMuted
+                )
+
+                // Match Breakdown Grid
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PaperWarm,
+                    border = BorderStroke(1.5.dp, InkBlack)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        SummaryStat("6s", "${state.sixes}")
+                        SummaryStat("4s", "${state.fours}")
+                        SummaryStat("Dots", "${state.dots}")
+                        SummaryStat("S/R", state.strikeRateText)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onChangeMode,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, InkBlack),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("change_mode_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_change_mode),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = InkBlack
+                        )
+                    }
+
+                    Button(
+                        onClick = onPlayAgain,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PitchTurfDeep,
+                            contentColor = ChalkWhite
+                        ),
+                        border = BorderStroke(2.dp, InkBlack),
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("play_again_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = stringResource(R.string.action_play_again),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryStat(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            color = InkBlack
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = InkMuted
+        )
+    }
+}

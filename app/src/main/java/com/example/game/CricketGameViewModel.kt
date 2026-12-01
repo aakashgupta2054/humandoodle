@@ -1,0 +1,719 @@
+package com.example.game
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.audio.CricketSoundEngine
+import com.example.data.CricketPreferences
+import com.example.data.CricketPreferencesRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.random.Random
+
+class CricketGameViewModel(
+    application: Application
+) : AndroidViewModel(application) {
+
+    private val preferencesRepository = CricketPreferencesRepository(application)
+    private val soundEngine = CricketSoundEngine()
+    private val bowlingAlgorithm = BowlingAlgorithm()
+    private val shotEvaluator = ShotEvaluator()
+
+    private val _uiState = MutableStateFlow(MatchUiState())
+    val uiState: StateFlow<MatchUiState> = _uiState.asStateFlow()
+
+    private var cachedPreferences = CricketPreferences()
+    private var gameLoopJob: Job? = null
+
+    private var phaseElapsedSec = 0f
+    private var hasSwungThisBall = false
+    private var pendingOutcome: ShotEvaluationResult? = null
+    private var particleIdCounter = 0
+
+    // Active fielder chase target in normalized screen coordinates
+    private var chasingFielderId: Int? = null
+    private var chaseTargetX = 0.5f
+    private var chaseTargetY = 0.5f
+
+    init {
+        viewModelScope.launch {
+            preferencesRepository.preferencesFlow.collect { prefs ->
+                cachedPreferences = prefs
+                soundEngine.enabled = prefs.soundEnabled
+                _uiState.update { state ->
+                    state.copy(
+                        soundEnabled = prefs.soundEnabled,
+                        bestScore = maxOf(prefs.bestFor(state.mode), state.runs)
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectMode(mode: GameMode) {
+        val current = _uiState.value
+        if (current.phase == PlayPhase.READY_TO_START || current.phase == PlayPhase.INNINGS_OVER) {
+            _uiState.update {
+                it.copy(
+                    mode = mode,
+                    bestScore = cachedPreferences.bestFor(mode)
+                )
+            }
+        }
+    }
+
+    fun startNewMatch(mode: GameMode = _uiState.value.mode) {
+        bowlingAlgorithm.reset()
+        hasSwungThisBall = false
+        pendingOutcome = null
+        chasingFielderId = null
+        phaseElapsedSec = 0f
+
+        _uiState.value = MatchUiState(
+            mode = mode,
+            phase = PlayPhase.BOWLER_RUN_UP,
+            bestScore = cachedPreferences.bestFor(mode),
+            soundEnabled = cachedPreferences.soundEnabled,
+            fielders = MatchUiState.defaultFielders(),
+            calloutBanner = "PLAY BALL!"
+        )
+        ensureGameLoopRunning()
+    }
+
+    fun returnToModeSelect() {
+        gameLoopJob?.cancel()
+        gameLoopJob = null
+        chasingFielderId = null
+        _uiState.update {
+            MatchUiState(
+                mode = it.mode,
+                phase = PlayPhase.READY_TO_START,
+                bestScore = cachedPreferences.bestFor(it.mode),
+                soundEnabled = cachedPreferences.soundEnabled,
+                fielders = MatchUiState.defaultFielders()
+            )
+        }
+    }
+
+    fun toggleSound() {
+        val next = !_uiState.value.soundEnabled
+        soundEngine.enabled = next
+        _uiState.update { it.copy(soundEnabled = next) }
+        viewModelScope.launch {
+            preferencesRepository.setSoundEnabled(next)
+        }
+    }
+
+    fun swingBat() {
+        val state = _uiState.value
+
+        // Allow tapping pitch on READY_TO_START to immediately jump into the match
+        if (state.phase == PlayPhase.READY_TO_START) {
+            startNewMatch(state.mode)
+            return
+        }
+
+        // Only allow swinging once per delivery during flight
+        if (state.phase != PlayPhase.BALL_IN_FLIGHT || hasSwungThisBall) {
+            return
+        }
+
+        val plan = state.currentDelivery ?: return
+        hasSwungThisBall = true
+
+        val eval = shotEvaluator.evaluateSwing(state.ball.progress, plan)
+        if (eval != null) {
+            bowlingAlgorithm.recordPlayerTiming(eval.feedback)
+            when (eval.outcome) {
+                BallOutcome.SIX -> {
+                    soundEngine.playBatHit(isBigHit = true)
+                    soundEngine.playSixCheer()
+                }
+                BallOutcome.FOUR -> {
+                    soundEngine.playBatHit(isBigHit = true)
+                    soundEngine.playFourClap()
+                }
+                BallOutcome.ONE, BallOutcome.TWO, BallOutcome.THREE -> {
+                    soundEngine.playBatHit(isBigHit = false)
+                    soundEngine.playRunFootsteps(eval.outcome.runs)
+                }
+                BallOutcome.CAUGHT -> {
+                    soundEngine.playBatHit(isBigHit = false)
+                }
+                else -> {
+                    soundEngine.playBatHit(isBigHit = false)
+                }
+            }
+            launchHitBall(eval, state.ball.lateralX, state.ball.progress)
+        } else {
+            // Whiffed! Animate bat swing, record early/late feedback, let ball continue to stumps
+            soundEngine.playWhiff()
+            val feedback = if (state.ball.progress < plan.idealHitProgress) {
+                TimingFeedback.TOO_EARLY
+            } else {
+                TimingFeedback.TOO_LATE
+            }
+            bowlingAlgorithm.recordPlayerTiming(feedback)
+            _uiState.update {
+                it.copy(
+                    isSwinging = true,
+                    batSwingProgress = 0.01f,
+                    timingFeedback = feedback,
+                    calloutBanner = feedback.label
+                )
+            }
+        }
+    }
+
+    private fun launchHitBall(
+        eval: ShotEvaluationResult,
+        startX: Float,
+        startZ: Float
+    ) {
+        pendingOutcome = eval
+        phaseElapsedSec = 0f
+
+        // Project target ball spot into normalized screen coords for nearest fielder chase
+        val targetNorm = projectNormalizedScreen(eval.hitTargetX, eval.hitTargetZ)
+        val clampedTargetX = targetNorm.first.coerceIn(0.06f, 0.94f)
+        val clampedTargetY = targetNorm.second.coerceIn(0.30f, 0.84f)
+
+        val currentFielders = _uiState.value.fielders
+        val nearestFielder = currentFielders.minByOrNull { f ->
+            hypot(f.homeX - clampedTargetX, f.homeY - clampedTargetY)
+        }
+        chasingFielderId = if (eval.outcome != BallOutcome.SIX) nearestFielder?.id else null
+        chaseTargetX = clampedTargetX
+        chaseTargetY = clampedTargetY
+
+        val newParticles = when (eval.outcome) {
+            BallOutcome.SIX -> createBurstParticles(count = 32, spread = 1.15f)
+            BallOutcome.FOUR -> createBurstParticles(count = 18, spread = 0.85f)
+            else -> emptyList()
+        }
+
+        val crowdCheerDuration = when (eval.outcome) {
+            BallOutcome.SIX -> 1.50f
+            BallOutcome.FOUR -> 1.15f
+            else -> 0f
+        }
+        val crowdShout = when (eval.outcome) {
+            BallOutcome.SIX -> "CROWD ROARS! SIX!!"
+            BallOutcome.FOUR -> "AUDIENCE CHEERS! FOUR!!"
+            else -> ""
+        }
+
+        val runsToSprint = if (!eval.outcome.isWicket && eval.outcome.runs in 1..3) {
+            eval.outcome.runs
+        } else {
+            0
+        }
+
+        _uiState.update {
+            it.copy(
+                phase = PlayPhase.BALL_HIT_FLYING,
+                isSwinging = true,
+                batSwingProgress = 0.01f,
+                timingFeedback = eval.feedback,
+                calloutBanner = eval.outcome.callout,
+                crowdCheerTimer = crowdCheerDuration,
+                crowdShoutText = crowdShout,
+                ball = it.ball.copy(isVisible = false),
+                hitTrajectory = HitTrajectoryState(
+                    active = true,
+                    startX = startX,
+                    startZ = startZ.coerceIn(0.70f, 0.96f),
+                    endX = eval.hitTargetX,
+                    endZ = eval.hitTargetZ,
+                    peakHeight = eval.peakHeight,
+                    progress = 0f,
+                    isSix = eval.outcome == BallOutcome.SIX,
+                    isFour = eval.outcome == BallOutcome.FOUR
+                ),
+                runningState = RunningBetweenWicketsState(
+                    active = runsToSprint > 0,
+                    totalRuns = runsToSprint,
+                    progress = 0f,
+                    strikerZ = 0.90f,
+                    nonStrikerZ = 0.06f
+                ),
+                fielders = it.fielders.map { f ->
+                    f.copy(
+                        isChasing = f.id == chasingFielderId,
+                        isCelebrating = false
+                    )
+                },
+                particles = newParticles
+            )
+        }
+    }
+
+    private fun projectNormalizedScreen(lateralX: Float, z: Float): Pair<Float, Float> {
+        val clampedZ = z.coerceIn(-0.2f, 1.15f)
+        val py = 0.30f + (0.84f - 0.30f) * clampedZ
+        val halfWidthAtZ = 0.095f + (0.28f - 0.095f) * clampedZ.coerceAtLeast(0.05f)
+        val px = 0.5f + lateralX * halfWidthAtZ
+        return px to py
+    }
+
+    private fun ensureGameLoopRunning() {
+        if (gameLoopJob?.isActive == true) return
+        gameLoopJob = viewModelScope.launch {
+            var lastNanos = System.nanoTime()
+            while (isActive) {
+                val now = System.nanoTime()
+                val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                lastNanos = now
+
+                tick(dt)
+                delay(16L)
+            }
+        }
+    }
+
+    private fun tick(dt: Float) {
+        val state = _uiState.value
+        if (state.phase == PlayPhase.READY_TO_START || state.phase == PlayPhase.INNINGS_OVER) {
+            return
+        }
+
+        phaseElapsedSec += dt
+
+        // Advance bat swing animation independently whenever active
+        var nextSwinging = state.isSwinging
+        var nextBatProgress = state.batSwingProgress
+        if (nextSwinging) {
+            nextBatProgress += dt * 4.4f
+            if (nextBatProgress >= 1f) {
+                nextBatProgress = 0f
+                nextSwinging = false
+            }
+        }
+
+        // Advance confetti particles
+        val nextParticles = if (state.particles.isNotEmpty()) {
+            state.particles.mapNotNull { p ->
+                val ny = p.y + p.vy * dt
+                val nx = p.x + p.vx * dt
+                val nvy = p.vy + 1.35f * dt
+                if (ny > 1.2f) null else p.copy(x = nx, y = ny, vy = nvy)
+            }
+        } else {
+            emptyList()
+        }
+
+        // Countdown crowd shout cheer timer
+        val nextCheerTimer = (state.crowdCheerTimer - dt).coerceAtLeast(0f)
+        val nextShoutText = if (nextCheerTimer > 0f) state.crowdShoutText else ""
+
+        // Animate fielders chasing during BALL_HIT_FLYING, or jogging back to positions during run-up
+        val updatedFielders = updateFielders(state.fielders, state.phase, dt)
+
+        // Advance running between wickets (for 1, 2, or 3 runs)
+        val updatedRunning = updateRunningBetweenWickets(state.runningState, dt)
+
+        when (state.phase) {
+            PlayPhase.BOWLER_RUN_UP -> {
+                val runUpDuration = 0.72f
+                val runProgress = (phaseElapsedSec / runUpDuration).coerceIn(0f, 1f)
+                if (runProgress >= 1f) {
+                    val plan = bowlingAlgorithm.nextDelivery(state.runs, state.ballsBowled)
+                    hasSwungThisBall = false
+                    pendingOutcome = null
+                    chasingFielderId = null
+                    phaseElapsedSec = 0f
+                    val initPos = bowlingAlgorithm.computeBallPosition(plan, 0f)
+                    _uiState.update {
+                        it.copy(
+                            phase = PlayPhase.BALL_IN_FLIGHT,
+                            bowlerRunUpProgress = 1f,
+                            isSwinging = nextSwinging,
+                            batSwingProgress = nextBatProgress,
+                            currentDelivery = plan,
+                            timingFeedback = TimingFeedback.NONE,
+                            calloutBanner = "",
+                            crowdCheerTimer = nextCheerTimer,
+                            crowdShoutText = nextShoutText,
+                            fielders = updatedFielders,
+                            runningState = RunningBetweenWicketsState(),
+                            particles = nextParticles,
+                            ball = BallRenderState(
+                                isVisible = true,
+                                progress = 0f,
+                                lateralX = initPos.lateralX,
+                                heightY = initPos.heightY,
+                                spinRotationDeg = 0f,
+                                inHitZone = false,
+                                sweetSpotProximity = 0f
+                            )
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            bowlerRunUpProgress = runProgress,
+                            isSwinging = nextSwinging,
+                            batSwingProgress = nextBatProgress,
+                            crowdCheerTimer = nextCheerTimer,
+                            crowdShoutText = nextShoutText,
+                            fielders = updatedFielders,
+                            runningState = RunningBetweenWicketsState(),
+                            particles = nextParticles
+                        )
+                    }
+                }
+            }
+
+            PlayPhase.BALL_IN_FLIGHT -> {
+                val plan = state.currentDelivery ?: return
+                val ballProgress = phaseElapsedSec / plan.durationSec
+                val pos = bowlingAlgorithm.computeBallPosition(plan, ballProgress)
+
+                val distToSweet = abs(ballProgress - plan.idealHitProgress)
+                val inHitZone = distToSweet <= 0.17f
+                val proximity = (1f - (distToSweet / 0.17f)).coerceIn(0f, 1f)
+
+                if (ballProgress >= 1.03f) {
+                    val passEval = shotEvaluator.evaluateBallPassingStumps(pos.lateralX)
+                    if (passEval.outcome == BallOutcome.BOWLED) {
+                        soundEngine.playWicketClatter()
+                        pendingOutcome = passEval
+                        phaseElapsedSec = 0f
+                        _uiState.update {
+                            it.copy(
+                                phase = PlayPhase.WICKET_SHATTER,
+                                stumpShatterProgress = 0.01f,
+                                isSwinging = nextSwinging,
+                                batSwingProgress = nextBatProgress,
+                                timingFeedback = TimingFeedback.MISSED,
+                                calloutBanner = "BOWLED!",
+                                crowdCheerTimer = nextCheerTimer,
+                                crowdShoutText = nextShoutText,
+                                fielders = updatedFielders,
+                                particles = nextParticles,
+                                ball = it.ball.copy(isVisible = false)
+                            )
+                        }
+                    } else {
+                        commitBallOutcome(
+                            eval = passEval,
+                            isSwinging = nextSwinging,
+                            batProgress = nextBatProgress,
+                            particles = nextParticles,
+                            fielders = updatedFielders,
+                            runningState = updatedRunning,
+                            cheerTimer = nextCheerTimer,
+                            shoutText = nextShoutText
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isSwinging = nextSwinging,
+                            batSwingProgress = nextBatProgress,
+                            crowdCheerTimer = nextCheerTimer,
+                            crowdShoutText = nextShoutText,
+                            fielders = updatedFielders,
+                            particles = nextParticles,
+                            ball = BallRenderState(
+                                isVisible = true,
+                                progress = ballProgress,
+                                lateralX = pos.lateralX,
+                                heightY = pos.heightY,
+                                spinRotationDeg = ballProgress * 960f,
+                                inHitZone = inHitZone,
+                                sweetSpotProximity = proximity
+                            )
+                        )
+                    }
+                }
+            }
+
+            PlayPhase.BALL_HIT_FLYING -> {
+                val runsCount = pendingOutcome?.outcome?.runs ?: 0
+                val flightDuration = when {
+                    state.hitTrajectory.isSix -> 1.00f
+                    runsCount >= 3 -> 1.15f
+                    runsCount == 2 -> 0.95f
+                    runsCount == 1 -> 0.78f
+                    else -> 0.76f
+                }
+                val t = (phaseElapsedSec / flightDuration).coerceIn(0f, 1f)
+                if (t >= 1f) {
+                    val outcome = pendingOutcome
+                    pendingOutcome = null
+                    if (outcome != null) {
+                        val finalFielders = if (outcome.outcome == BallOutcome.CAUGHT) {
+                            soundEngine.playWicketClatter()
+                            updatedFielders.map { f ->
+                                f.copy(isCelebrating = f.id == chasingFielderId, isChasing = false)
+                            }
+                        } else {
+                            updatedFielders.map { it.copy(isChasing = false) }
+                        }
+                        commitBallOutcome(
+                            eval = outcome,
+                            isSwinging = nextSwinging,
+                            batProgress = nextBatProgress,
+                            particles = nextParticles,
+                            fielders = finalFielders,
+                            runningState = RunningBetweenWicketsState(),
+                            cheerTimer = nextCheerTimer,
+                            shoutText = nextShoutText
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isSwinging = nextSwinging,
+                            batSwingProgress = nextBatProgress,
+                            crowdCheerTimer = nextCheerTimer,
+                            crowdShoutText = nextShoutText,
+                            fielders = updatedFielders,
+                            runningState = updatedRunning,
+                            particles = nextParticles,
+                            hitTrajectory = it.hitTrajectory.copy(progress = t)
+                        )
+                    }
+                }
+            }
+
+            PlayPhase.WICKET_SHATTER -> {
+                val shatterDuration = 0.75f
+                val t = (phaseElapsedSec / shatterDuration).coerceIn(0f, 1f)
+                if (t >= 1f) {
+                    val outcome = pendingOutcome ?: ShotEvaluationResult(
+                        outcome = BallOutcome.BOWLED,
+                        feedback = TimingFeedback.MISSED,
+                        hitTargetX = 0f,
+                        hitTargetZ = 1.05f,
+                        peakHeight = 0.1f
+                    )
+                    pendingOutcome = null
+                    commitBallOutcome(
+                        eval = outcome,
+                        isSwinging = nextSwinging,
+                        batProgress = nextBatProgress,
+                        particles = nextParticles,
+                        fielders = updatedFielders,
+                        runningState = RunningBetweenWicketsState(),
+                        cheerTimer = nextCheerTimer,
+                        shoutText = nextShoutText
+                    )
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            stumpShatterProgress = t,
+                            isSwinging = nextSwinging,
+                            batSwingProgress = nextBatProgress,
+                            crowdCheerTimer = nextCheerTimer,
+                            crowdShoutText = nextShoutText,
+                            fielders = updatedFielders,
+                            particles = nextParticles
+                        )
+                    }
+                }
+            }
+
+            PlayPhase.BALL_RESULT_PAUSE -> {
+                val pauseDuration = if (state.crowdCheerTimer > 0f) 0.85f else 0.65f
+                if (phaseElapsedSec >= pauseDuration) {
+                    phaseElapsedSec = 0f
+                    chasingFielderId = null
+                    _uiState.update {
+                        it.copy(
+                            phase = PlayPhase.BOWLER_RUN_UP,
+                            bowlerRunUpProgress = 0f,
+                            stumpShatterProgress = 0f,
+                            hitTrajectory = HitTrajectoryState(),
+                            isSwinging = false,
+                            batSwingProgress = 0f,
+                            crowdCheerTimer = nextCheerTimer,
+                            crowdShoutText = nextShoutText,
+                            fielders = updatedFielders.map { f -> f.copy(isChasing = false, isCelebrating = false) },
+                            runningState = RunningBetweenWicketsState(),
+                            particles = nextParticles
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isSwinging = nextSwinging,
+                            batSwingProgress = nextBatProgress,
+                            crowdCheerTimer = nextCheerTimer,
+                            crowdShoutText = nextShoutText,
+                            fielders = updatedFielders,
+                            particles = nextParticles
+                        )
+                    }
+                }
+            }
+
+            else -> Unit
+        }
+    }
+
+    private fun updateFielders(
+        fielders: List<FielderState>,
+        phase: PlayPhase,
+        dt: Float
+    ): List<FielderState> {
+        return fielders.map { fielder ->
+            val (tx, ty, speed) = if (phase == PlayPhase.BALL_HIT_FLYING && fielder.id == chasingFielderId) {
+                Triple(chaseTargetX, chaseTargetY, 0.55f)
+            } else {
+                Triple(fielder.homeX, fielder.homeY, 0.35f)
+            }
+            val dx = tx - fielder.currentX
+            val dy = ty - fielder.currentY
+            val dist = hypot(dx, dy)
+            if (dist < 0.005f) {
+                fielder.copy(currentX = tx, currentY = ty)
+            } else {
+                val step = (speed * dt).coerceAtMost(dist)
+                fielder.copy(
+                    currentX = fielder.currentX + (dx / dist) * step,
+                    currentY = fielder.currentY + (dy / dist) * step
+                )
+            }
+        }
+    }
+
+    private fun updateRunningBetweenWickets(
+        running: RunningBetweenWicketsState,
+        dt: Float
+    ): RunningBetweenWicketsState {
+        if (!running.active || running.totalRuns <= 0) return running
+        val totalDuration = when (running.totalRuns) {
+            1 -> 0.72f
+            2 -> 0.90f
+            else -> 1.10f
+        }
+        val nextProgress = (running.progress + dt / totalDuration).coerceIn(0f, 1f)
+        val totalDistance = running.totalRuns.toFloat() * nextProgress
+        val completedLegs = totalDistance.toInt()
+        val legFrac = totalDistance - completedLegs
+
+        // Alternate direction on each completed run shuttle (0.90 <-> 0.06)
+        val strikerGoingUp = (completedLegs % 2 == 0)
+        val strikerZ = if (strikerGoingUp) {
+            0.90f - legFrac * (0.90f - 0.06f)
+        } else {
+            0.06f + legFrac * (0.90f - 0.06f)
+        }
+        val nonStrikerZ = if (strikerGoingUp) {
+            0.06f + legFrac * (0.90f - 0.06f)
+        } else {
+            0.90f - legFrac * (0.90f - 0.06f)
+        }
+
+        return running.copy(
+            progress = nextProgress,
+            strikerZ = strikerZ,
+            nonStrikerZ = nonStrikerZ
+        )
+    }
+
+    private fun commitBallOutcome(
+        eval: ShotEvaluationResult,
+        isSwinging: Boolean,
+        batProgress: Float,
+        particles: List<ConfettiParticle>,
+        fielders: List<FielderState>,
+        runningState: RunningBetweenWicketsState,
+        cheerTimer: Float,
+        shoutText: String
+    ) {
+        val state = _uiState.value
+        val outcome = eval.outcome
+        val newRuns = state.runs + outcome.runs
+        val newWickets = state.wickets + if (outcome.isWicket) 1 else 0
+        val newBalls = state.ballsBowled + 1
+        val newSixes = state.sixes + if (outcome == BallOutcome.SIX) 1 else 0
+        val newFours = state.fours + if (outcome == BallOutcome.FOUR) 1 else 0
+        val newDots = state.dots + if (outcome == BallOutcome.DOT) 1 else 0
+        val newStreak = if (outcome.runs >= 4) state.partnershipStreak + 1 else if (outcome.isWicket) 0 else state.partnershipStreak
+
+        val newPip = OverBallPip(
+            symbol = outcome.pipSymbol,
+            runs = outcome.runs,
+            isWicket = outcome.isWicket
+        )
+        val baseOver = if (state.currentOverPips.size >= 6) emptyList() else state.currentOverPips
+        val updatedOverPips = baseOver + newPip
+
+        val reachedMaxWickets = newWickets >= state.mode.maxWickets
+        val reachedMaxBalls = state.mode.maxBalls != null && newBalls >= state.mode.maxBalls
+        val isInningsOver = reachedMaxWickets || reachedMaxBalls
+
+        val previousBest = cachedPreferences.bestFor(state.mode)
+        val isNewBest = newRuns > previousBest && newRuns > 0
+        val displayBest = maxOf(previousBest, state.bestScore, newRuns)
+
+        if (newRuns > previousBest) {
+            viewModelScope.launch {
+                preferencesRepository.updateBestScoreIfHigher(state.mode, newRuns)
+            }
+        }
+
+        phaseElapsedSec = 0f
+        _uiState.update {
+            it.copy(
+                phase = if (isInningsOver) PlayPhase.INNINGS_OVER else PlayPhase.BALL_RESULT_PAUSE,
+                runs = newRuns,
+                wickets = newWickets,
+                ballsBowled = newBalls,
+                sixes = newSixes,
+                fours = newFours,
+                dots = newDots,
+                bestScore = displayBest,
+                isNewBest = it.isNewBest || isNewBest,
+                isSwinging = isSwinging,
+                batSwingProgress = batProgress,
+                ball = BallRenderState(isVisible = false),
+                hitTrajectory = HitTrajectoryState(active = false),
+                fielders = fielders,
+                runningState = runningState,
+                crowdCheerTimer = cheerTimer,
+                crowdShoutText = shoutText,
+                lastOutcome = outcome,
+                timingFeedback = eval.feedback,
+                calloutBanner = outcome.callout,
+                currentOverPips = updatedOverPips,
+                particles = particles,
+                partnershipStreak = newStreak
+            )
+        }
+    }
+
+    private fun createBurstParticles(count: Int, spread: Float): List<ConfettiParticle> {
+        return List(count) {
+            val angle = Random.nextFloat() * Math.PI.toFloat() * 2f
+            val speed = (0.35f + Random.nextFloat() * 0.75f) * spread
+            ConfettiParticle(
+                id = ++particleIdCounter,
+                x = 0.5f + (Random.nextFloat() - 0.5f) * 0.14f,
+                y = 0.42f + (Random.nextFloat() - 0.5f) * 0.08f,
+                vx = cos(angle) * speed,
+                vy = sin(angle) * speed - 0.55f,
+                colorIndex = Random.nextInt(5),
+                sizeDp = 6f + Random.nextFloat() * 6f
+            )
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        gameLoopJob?.cancel()
+    }
+}
