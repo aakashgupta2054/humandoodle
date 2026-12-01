@@ -174,6 +174,8 @@ fun ScoreboardHeader(
                                     )
                                 }
                             }
+                            val anyAudioOn = state.soundEnabled || state.commentaryEnabled
+                            val bothAudioOn = state.soundEnabled && state.commentaryEnabled
                             IconButton(
                                 onClick = onToggleSound,
                                 modifier = Modifier
@@ -182,15 +184,17 @@ fun ScoreboardHeader(
                                     .testTag("sound_toggle_button")
                             ) {
                                 Icon(
-                                    imageVector = if (state.soundEnabled) {
+                                    imageVector = if (anyAudioOn) {
                                         Icons.AutoMirrored.Filled.VolumeUp
                                     } else {
                                         Icons.AutoMirrored.Filled.VolumeOff
                                     },
-                                    contentDescription = stringResource(
-                                        if (state.soundEnabled) R.string.cd_sound_on else R.string.cd_sound_off
-                                    ),
-                                    tint = if (state.soundEnabled) BoundaryGold else ChalkWhite.copy(alpha = 0.65f)
+                                    contentDescription = stringResource(R.string.cd_audio_settings),
+                                    tint = when {
+                                        bothAudioOn -> BoundaryGold
+                                        anyAudioOn -> ChalkWhite
+                                        else -> ChalkWhite.copy(alpha = 0.55f)
+                                    }
                                 )
                             }
                         }

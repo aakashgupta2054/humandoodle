@@ -180,6 +180,7 @@ data class MatchUiState(
     val bestScore: Int = 0,
     val isNewBest: Boolean = false,
     val soundEnabled: Boolean = true,
+    val commentaryEnabled: Boolean = true,
     val bowlerRunUpProgress: Float = 0f,
     val batSwingProgress: Float = 0f, // 0f = ready stance, 0f..1f = swinging arc
     val isSwinging: Boolean = false,
@@ -190,6 +191,7 @@ data class MatchUiState(
     val fielders: List<FielderState> = defaultFielders(),
     val runningState: RunningBetweenWicketsState = RunningBetweenWicketsState(),
     val crowdCheerTimer: Float = 0f,
+    val commentaryTimer: Float = 0f,
     val crowdShoutText: String = "",
     val wicketShakeTimer: Float = 0f,
     val lastOutcome: BallOutcome? = null,

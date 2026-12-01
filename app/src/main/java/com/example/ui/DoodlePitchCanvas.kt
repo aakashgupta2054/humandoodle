@@ -569,9 +569,9 @@ fun DoodlePitchCanvas(
             }
         }
 
-        // Audience Loud Shout Bubble tucked neatly by the stadium stands on 4s & 6s
+        // Comedy Commentary & Shout Bubble tucked neatly by the stadium stands on 4s, 6s, milestones & outs
         AnimatedVisibility(
-            visible = state.crowdCheerTimer > 0f && state.crowdShoutText.isNotEmpty(),
+            visible = (state.commentaryTimer > 0f || state.crowdCheerTimer > 0f) && state.crowdShoutText.isNotEmpty(),
             enter = fadeIn() + scaleIn(spring(dampingRatio = 0.55f)),
             exit = fadeOut(),
             modifier = Modifier

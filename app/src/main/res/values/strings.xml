@@ -33,4 +33,12 @@
     <string name="action_contact_email">Contact via Email</string>
     <string name="action_close">Close</string>
     <string name="cd_app_info">Open founder and developer details</string>
+    <string name="cd_audio_settings">Open sound and commentary settings</string>
+    <string name="audio_dialog_title">Audio &amp; Commentary</string>
+    <string name="audio_sound_effects_title">Game Sound Effects</string>
+    <string name="audio_sound_effects_subtitle">Bat hits, crowd cheers, footsteps &amp; wickets</string>
+    <string name="audio_commentary_title">Comedy Commentary</string>
+    <string name="audio_commentary_subtitle">Voice commentary on 4s, 6s &amp; milestones</string>
+    <string name="audio_mute_all">Mute Both</string>
+    <string name="audio_enable_all">Enable Both</string>
 </resources>

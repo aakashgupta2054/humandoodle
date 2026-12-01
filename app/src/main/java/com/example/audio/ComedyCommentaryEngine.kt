@@ -35,6 +35,7 @@ class ComedyCommentaryEngine(context: Context) {
     private var useHindiVoice = false
     private var sixIndex = 0
     private var fourIndex = 0
+    private var outIndex = 0
 
     private val sixLines = listOf(
         CommentaryLine(
@@ -119,6 +120,54 @@ class ComedyCommentaryEngine(context: Context) {
         bubbleText = "100! Utha le re baba, CENTURY!!",
         pitch = 0.98f,
         rate = 1.10f
+    )
+
+    private val outBowledLines = listOf(
+        CommentaryLine(
+            hindiText = "अरे बाबू भैया! ये तो क्लीन बोल्ड हो गया रे! डंडा उड़ गया!",
+            hinglishText = "Arre Babu Bhaiya! Ye toh clean bowled ho gaya re! Danda ud gaya!",
+            bubbleText = "Babu Bhaiya: Clean bowled ho gaya re!",
+            pitch = 0.93f,
+            rate = 1.08f
+        ),
+        CommentaryLine(
+            hindiText = "उठा ले रे बाबा! राजू की गिल्लियां बिखर गईं रे!",
+            hinglishText = "Utha le re baba! Raju ki gilliyan bikhar gayi re!",
+            bubbleText = "Utha le re baba! Stumps ud gaye!",
+            pitch = 0.92f,
+            rate = 1.07f
+        ),
+        CommentaryLine(
+            hindiText = "अरे देवा रे देवा! अब क्या होगा बाबू भैया, आउट हो गया!",
+            hinglishText = "Arre deva re deva! Ab kya hoga Babu Bhaiya, out ho gaya!",
+            bubbleText = "Deva re deva! Clean BOWLED out!",
+            pitch = 0.95f,
+            rate = 1.08f
+        )
+    )
+
+    private val outCaughtLines = listOf(
+        CommentaryLine(
+            hindiText = "अरे देवा रे देवा! सीधा फील्डर के हाथ में कैच दे दिया रे!",
+            hinglishText = "Arre deva re deva! Seedha fielder ke haath mein catch de diya re!",
+            bubbleText = "Arre deva! Seedha haath mein CATCH!",
+            pitch = 0.94f,
+            rate = 1.09f
+        ),
+        CommentaryLine(
+            hindiText = "बाबू भैया गड़बड़ हो गई! फील्डर ने आसान कैच पकड़ लिया रे!",
+            hinglishText = "Babu Bhaiya gadbad ho gayi! Fielder ne aasaan catch pakad liya re!",
+            bubbleText = "Gadbad ho gayi! Aasaan CATCH out!",
+            pitch = 0.93f,
+            rate = 1.07f
+        ),
+        CommentaryLine(
+            hindiText = "अरे राजू ये क्या कर दिया! आउट होकर वापस जा रहा है रे!",
+            hinglishText = "Arre Raju ye kya kar diya! Out hokar wapas ja raha hai re!",
+            bubbleText = "Babu Bhaiya: Catch out ho gaya re!",
+            pitch = 0.95f,
+            rate = 1.08f
+        )
     )
 
     init {
@@ -220,6 +269,14 @@ class ComedyCommentaryEngine(context: Context) {
 
     fun speakMilestoneCommentary(isCentury: Boolean): String {
         val line = if (isCentury) centuryLine else fiftyLine
+        speakLine(line)
+        return line.bubbleText
+    }
+
+    fun speakOutCommentary(isCaught: Boolean): String {
+        val pool = if (isCaught) outCaughtLines else outBowledLines
+        val line = pool[outIndex % pool.size]
+        outIndex++
         speakLine(line)
         return line.bubbleText
     }

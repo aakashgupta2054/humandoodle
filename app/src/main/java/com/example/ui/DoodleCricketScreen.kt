@@ -71,7 +71,9 @@ fun DoodleCricketScreen(
         state = state,
         onPitchTap = performTapWithHaptic,
         onSwingClick = performTapWithHaptic,
-        onToggleSound = viewModel::toggleSound,
+        onSetSoundEnabled = viewModel::setSoundEnabled,
+        onSetCommentaryEnabled = viewModel::setCommentaryEnabled,
+        onSetAllAudioEnabled = viewModel::setAllAudioEnabled,
         onRestartClick = { viewModel.startNewMatch(state.mode) },
         onSelectMode = viewModel::selectMode,
         onStartMatch = { viewModel.startNewMatch(state.mode) },
@@ -84,7 +86,9 @@ fun DoodleCricketContent(
     state: MatchUiState,
     onPitchTap: () -> Unit,
     onSwingClick: () -> Unit,
-    onToggleSound: () -> Unit,
+    onSetSoundEnabled: (Boolean) -> Unit,
+    onSetCommentaryEnabled: (Boolean) -> Unit,
+    onSetAllAudioEnabled: (Boolean) -> Unit,
     onRestartClick: () -> Unit,
     onSelectMode: (GameMode) -> Unit,
     onStartMatch: () -> Unit,
@@ -93,6 +97,7 @@ fun DoodleCricketContent(
 ) {
     val density = LocalDensity.current
     var showFounderDialog by remember { mutableStateOf(false) }
+    var showAudioDialog by remember { mutableStateOf(false) }
     var headerBottomDp by remember { mutableStateOf(166.dp) }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -149,7 +154,7 @@ fun DoodleCricketContent(
                         ) {
                             ScoreboardHeader(
                                 state = state,
-                                onToggleSound = onToggleSound,
+                                onToggleSound = { showAudioDialog = true },
                                 onRestartClick = onRestartClick,
                                 onAppTitleClick = { showFounderDialog = true }
                             )
@@ -169,7 +174,7 @@ fun DoodleCricketContent(
                     ) {
                         ScoreboardHeader(
                             state = state,
-                            onToggleSound = onToggleSound,
+                            onToggleSound = { showAudioDialog = true },
                             onRestartClick = onRestartClick,
                             onAppTitleClick = { showFounderDialog = true },
                             modifier = Modifier.onGloballyPositioned { coords ->
@@ -208,6 +213,17 @@ fun DoodleCricketContent(
         if (showFounderDialog) {
             FounderInfoDialog(
                 onDismiss = { showFounderDialog = false }
+            )
+        }
+
+        if (showAudioDialog) {
+            AudioSettingsDialog(
+                soundEnabled = state.soundEnabled,
+                commentaryEnabled = state.commentaryEnabled,
+                onSoundChange = onSetSoundEnabled,
+                onCommentaryChange = onSetCommentaryEnabled,
+                onSetAllAudio = onSetAllAudioEnabled,
+                onDismiss = { showAudioDialog = false }
             )
         }
     }

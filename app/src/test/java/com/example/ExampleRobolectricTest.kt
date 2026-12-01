@@ -43,7 +43,9 @@ class ExampleRobolectricTest {
                     state = MatchUiState(mode = GameMode.ENDLESS, phase = PlayPhase.READY_TO_START),
                     onPitchTap = {},
                     onSwingClick = {},
-                    onToggleSound = {},
+                    onSetSoundEnabled = {},
+                    onSetCommentaryEnabled = {},
+                    onSetAllAudioEnabled = {},
                     onRestartClick = {},
                     onSelectMode = {},
                     onStartMatch = { started = true },
@@ -74,7 +76,9 @@ class ExampleRobolectricTest {
                     ),
                     onPitchTap = { swung = true },
                     onSwingClick = { swung = true },
-                    onToggleSound = {},
+                    onSetSoundEnabled = {},
+                    onSetCommentaryEnabled = {},
+                    onSetAllAudioEnabled = {},
                     onRestartClick = {},
                     onSelectMode = {},
                     onStartMatch = {},
@@ -87,5 +91,30 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithText("0.5/2").assertIsDisplayed()
         composeRule.onNodeWithTag("swing_button").performClick()
         assertTrue(swung)
+    }
+
+    @Test
+    fun `tapping sound icon opens audio and commentary settings dialog`() {
+        composeRule.setContent {
+            DoodleCricketTheme {
+                DoodleCricketContent(
+                    state = MatchUiState(mode = GameMode.ENDLESS, phase = PlayPhase.READY_TO_START),
+                    onPitchTap = {},
+                    onSwingClick = {},
+                    onSetSoundEnabled = {},
+                    onSetCommentaryEnabled = {},
+                    onSetAllAudioEnabled = {},
+                    onRestartClick = {},
+                    onSelectMode = {},
+                    onStartMatch = {},
+                    onChangeMode = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("sound_toggle_button").performClick()
+        composeRule.onNodeWithTag("audio_settings_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("sound_effects_switch").assertIsDisplayed()
+        composeRule.onNodeWithTag("commentary_switch").assertIsDisplayed()
     }
 }

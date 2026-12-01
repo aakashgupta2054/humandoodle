@@ -28,6 +28,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Email
@@ -35,9 +37,11 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.VoiceOverOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -46,6 +50,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -480,6 +486,194 @@ fun FounderInfoDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun AudioSettingsDialog(
+    soundEnabled: Boolean,
+    commentaryEnabled: Boolean,
+    onSoundChange: (Boolean) -> Unit,
+    onCommentaryChange: (Boolean) -> Unit,
+    onSetAllAudio: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val allMuted = !soundEnabled && !commentaryEnabled
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .widthIn(max = 400.dp)
+                .fillMaxWidth()
+                .testTag("audio_settings_dialog"),
+            shape = RoundedCornerShape(24.dp),
+            color = PaperCream,
+            border = BorderStroke(3.dp, InkBlack),
+            shadowElevation = 14.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = ScoreboardSlate,
+                    border = BorderStroke(2.dp, InkBlack)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (allMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = null,
+                            tint = BoundaryGold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.audio_dialog_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ChalkWhite
+                        )
+                    }
+                }
+
+                // Toggle 1: Game Sound Effects (bat hit, crowd cheer, stumps)
+                AudioToggleCard(
+                    icon = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                    title = stringResource(R.string.audio_sound_effects_title),
+                    subtitle = stringResource(R.string.audio_sound_effects_subtitle),
+                    checked = soundEnabled,
+                    onCheckedChange = onSoundChange,
+                    testTag = "sound_effects_switch"
+                )
+
+                // Toggle 2: Comedy Commentary (4, 6 & milestone voice)
+                AudioToggleCard(
+                    icon = if (commentaryEnabled) Icons.Filled.RecordVoiceOver else Icons.Filled.VoiceOverOff,
+                    title = stringResource(R.string.audio_commentary_title),
+                    subtitle = stringResource(R.string.audio_commentary_subtitle),
+                    checked = commentaryEnabled,
+                    onCheckedChange = onCommentaryChange,
+                    testTag = "commentary_switch"
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { onSetAllAudio(allMuted) },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(2.dp, InkBlack),
+                        modifier = Modifier
+                            .weight(1.25f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("audio_toggle_all_button")
+                    ) {
+                        Text(
+                            text = stringResource(if (allMuted) R.string.audio_enable_all else R.string.audio_mute_all),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (allMuted) PitchTurfDeep else WicketCrimson
+                        )
+                    }
+
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PitchTurfDeep,
+                            contentColor = ChalkWhite
+                        ),
+                        border = BorderStroke(2.dp, InkBlack),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("audio_close_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_close),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioToggleCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Surface(
+        onClick = { onCheckedChange(!checked) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize(),
+        shape = RoundedCornerShape(16.dp),
+        color = PaperWarm,
+        border = BorderStroke(1.8.dp, InkBlack)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (checked) BoundaryGold else ChalkWhite,
+                border = BorderStroke(1.2.dp, InkBlack)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (checked) InkBlack else InkMuted,
+                    modifier = Modifier
+                        .padding(7.dp)
+                        .size(18.dp)
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = InkBlack
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = InkMuted
+                )
+            }
+
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ChalkWhite,
+                    checkedTrackColor = PitchTurfDeep,
+                    uncheckedThumbColor = InkBlack,
+                    uncheckedTrackColor = PaperCream
+                ),
+                modifier = Modifier.testTag(testTag)
+            )
         }
     }
 }

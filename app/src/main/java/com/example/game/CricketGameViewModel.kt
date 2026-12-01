@@ -52,10 +52,11 @@ class CricketGameViewModel(
             preferencesRepository.preferencesFlow.collect { prefs ->
                 cachedPreferences = prefs
                 soundEngine.enabled = prefs.soundEnabled
-                commentaryEngine.enabled = prefs.soundEnabled
+                commentaryEngine.enabled = prefs.commentaryEnabled
                 _uiState.update { state ->
                     state.copy(
                         soundEnabled = prefs.soundEnabled,
+                        commentaryEnabled = prefs.commentaryEnabled,
                         bestScore = maxOf(prefs.bestFor(state.mode), state.runs)
                     )
                 }
@@ -87,6 +88,7 @@ class CricketGameViewModel(
             phase = PlayPhase.BOWLER_RUN_UP,
             bestScore = cachedPreferences.bestFor(mode),
             soundEnabled = cachedPreferences.soundEnabled,
+            commentaryEnabled = cachedPreferences.commentaryEnabled,
             fielders = MatchUiState.defaultFielders(),
             calloutBanner = "PLAY BALL!"
         )
@@ -104,18 +106,40 @@ class CricketGameViewModel(
                 phase = PlayPhase.READY_TO_START,
                 bestScore = cachedPreferences.bestFor(it.mode),
                 soundEnabled = cachedPreferences.soundEnabled,
+                commentaryEnabled = cachedPreferences.commentaryEnabled,
                 fielders = MatchUiState.defaultFielders()
             )
         }
     }
 
-    fun toggleSound() {
-        val next = !_uiState.value.soundEnabled
-        soundEngine.enabled = next
-        commentaryEngine.enabled = next
-        _uiState.update { it.copy(soundEnabled = next) }
+    fun setSoundEnabled(enabled: Boolean) {
+        soundEngine.enabled = enabled
+        _uiState.update { it.copy(soundEnabled = enabled) }
         viewModelScope.launch {
-            preferencesRepository.setSoundEnabled(next)
+            preferencesRepository.setSoundEnabled(enabled)
+        }
+    }
+
+    fun setCommentaryEnabled(enabled: Boolean) {
+        commentaryEngine.enabled = enabled
+        _uiState.update { it.copy(commentaryEnabled = enabled) }
+        viewModelScope.launch {
+            preferencesRepository.setCommentaryEnabled(enabled)
+        }
+    }
+
+    fun setAllAudioEnabled(enabled: Boolean) {
+        soundEngine.enabled = enabled
+        commentaryEngine.enabled = enabled
+        _uiState.update {
+            it.copy(
+                soundEnabled = enabled,
+                commentaryEnabled = enabled
+            )
+        }
+        viewModelScope.launch {
+            preferencesRepository.setSoundEnabled(enabled)
+            preferencesRepository.setCommentaryEnabled(enabled)
         }
     }
 
@@ -270,6 +294,7 @@ class CricketGameViewModel(
                 timingFeedback = eval.feedback,
                 calloutBanner = eval.outcome.callout,
                 crowdCheerTimer = crowdCheerDuration,
+                commentaryTimer = crowdCheerDuration,
                 crowdShoutText = crowdShout,
                 ball = it.ball.copy(isVisible = false),
                 hitTrajectory = HitTrajectoryState(
@@ -327,14 +352,16 @@ class CricketGameViewModel(
     private fun tick(dt: Float) {
         val state = _uiState.value
         if (state.phase == PlayPhase.READY_TO_START || state.phase == PlayPhase.INNINGS_OVER) {
-            if (state.wicketShakeTimer > 0f || state.crowdCheerTimer > 0f || state.particles.isNotEmpty()) {
+            if (state.wicketShakeTimer > 0f || state.crowdCheerTimer > 0f || state.commentaryTimer > 0f || state.particles.isNotEmpty()) {
                 val settleParticles = advanceSkyParticles(state.particles, dt)
                 val settleCheer = (state.crowdCheerTimer - dt).coerceAtLeast(0f)
+                val settleCommentary = (state.commentaryTimer - dt).coerceAtLeast(0f)
                 _uiState.update {
                     it.copy(
                         wicketShakeTimer = (it.wicketShakeTimer - dt).coerceAtLeast(0f),
                         crowdCheerTimer = settleCheer,
-                        crowdShoutText = if (settleCheer > 0f) it.crowdShoutText else "",
+                        commentaryTimer = settleCommentary,
+                        crowdShoutText = if (settleCheer > 0f || settleCommentary > 0f) it.crowdShoutText else "",
                         particles = settleParticles
                     )
                 }
@@ -361,9 +388,10 @@ class CricketGameViewModel(
         // Advance sky firework sparkles
         val nextParticles = advanceSkyParticles(state.particles, dt)
 
-        // Countdown crowd shout cheer & wicket screen-shake timers
+        // Countdown crowd shout cheer, commentary bubble & wicket timers
         val nextCheerTimer = (state.crowdCheerTimer - dt).coerceAtLeast(0f)
-        val nextShoutText = if (nextCheerTimer > 0f) state.crowdShoutText else ""
+        val nextCommentaryTimer = (state.commentaryTimer - dt).coerceAtLeast(0f)
+        val nextShoutText = if (nextCheerTimer > 0f || nextCommentaryTimer > 0f) state.crowdShoutText else ""
         val nextShakeTimer = (state.wicketShakeTimer - dt).coerceAtLeast(0f)
 
         // Animate fielders chasing during BALL_HIT_FLYING, or jogging back to positions during run-up
@@ -393,6 +421,7 @@ class CricketGameViewModel(
                             timingFeedback = TimingFeedback.NONE,
                             calloutBanner = "",
                             crowdCheerTimer = nextCheerTimer,
+                            commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
                             wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
@@ -416,6 +445,7 @@ class CricketGameViewModel(
                             isSwinging = nextSwinging,
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
+                            commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
                             wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
@@ -439,6 +469,7 @@ class CricketGameViewModel(
                     val passEval = shotEvaluator.evaluateBallPassingStumps(pos.lateralX)
                     if (passEval.outcome == BallOutcome.BOWLED) {
                         soundEngine.playWicketClatter()
+                        val outBubble = commentaryEngine.speakOutCommentary(isCaught = false)
                         pendingOutcome = passEval
                         phaseElapsedSec = 0f
                         _uiState.update {
@@ -450,8 +481,9 @@ class CricketGameViewModel(
                                 batSwingProgress = nextBatProgress,
                                 timingFeedback = TimingFeedback.MISSED,
                                 calloutBanner = "BOWLED!",
-                                crowdCheerTimer = nextCheerTimer,
-                                crowdShoutText = nextShoutText,
+                                crowdCheerTimer = 0f,
+                                commentaryTimer = 2.60f,
+                                crowdShoutText = outBubble,
                                 fielders = updatedFielders,
                                 particles = emptyList(),
                                 ball = it.ball.copy(isVisible = false)
@@ -466,6 +498,7 @@ class CricketGameViewModel(
                             fielders = updatedFielders,
                             runningState = updatedRunning,
                             cheerTimer = nextCheerTimer,
+                            commentaryTimer = nextCommentaryTimer,
                             shoutText = nextShoutText,
                             shakeTimer = nextShakeTimer
                         )
@@ -476,6 +509,7 @@ class CricketGameViewModel(
                             isSwinging = nextSwinging,
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
+                            commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
                             wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
@@ -518,6 +552,11 @@ class CricketGameViewModel(
                         } else {
                             updatedFielders.map { it.copy(isChasing = false) }
                         }
+                        val outBubble = if (isCaughtWicket) {
+                            commentaryEngine.speakOutCommentary(isCaught = true)
+                        } else {
+                            nextShoutText
+                        }
                         commitBallOutcome(
                             eval = outcome,
                             isSwinging = nextSwinging,
@@ -525,8 +564,9 @@ class CricketGameViewModel(
                             particles = if (isCaughtWicket) emptyList() else nextParticles,
                             fielders = finalFielders,
                             runningState = RunningBetweenWicketsState(),
-                            cheerTimer = nextCheerTimer,
-                            shoutText = nextShoutText,
+                            cheerTimer = if (isCaughtWicket) 0f else nextCheerTimer,
+                            commentaryTimer = if (isCaughtWicket) 2.60f else nextCommentaryTimer,
+                            shoutText = outBubble,
                             shakeTimer = if (isCaughtWicket) 0.55f else nextShakeTimer
                         )
                     }
@@ -536,6 +576,7 @@ class CricketGameViewModel(
                             isSwinging = nextSwinging,
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
+                            commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
                             wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
@@ -567,6 +608,7 @@ class CricketGameViewModel(
                         fielders = updatedFielders,
                         runningState = RunningBetweenWicketsState(),
                         cheerTimer = nextCheerTimer,
+                        commentaryTimer = nextCommentaryTimer,
                         shoutText = nextShoutText,
                         shakeTimer = nextShakeTimer
                     )
@@ -578,6 +620,7 @@ class CricketGameViewModel(
                             isSwinging = nextSwinging,
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
+                            commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
                             fielders = updatedFielders,
                             particles = nextParticles
@@ -601,6 +644,7 @@ class CricketGameViewModel(
                             isSwinging = false,
                             batSwingProgress = 0f,
                             crowdCheerTimer = nextCheerTimer,
+                            commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
                             fielders = updatedFielders.map { f -> f.copy(isChasing = false, isCelebrating = false) },
                             runningState = RunningBetweenWicketsState(),
@@ -613,6 +657,7 @@ class CricketGameViewModel(
                             isSwinging = nextSwinging,
                             batSwingProgress = nextBatProgress,
                             crowdCheerTimer = nextCheerTimer,
+                            commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
                             wicketShakeTimer = nextShakeTimer,
                             fielders = updatedFielders,
@@ -695,6 +740,7 @@ class CricketGameViewModel(
         fielders: List<FielderState>,
         runningState: RunningBetweenWicketsState,
         cheerTimer: Float,
+        commentaryTimer: Float,
         shoutText: String,
         shakeTimer: Float
     ) {
@@ -736,6 +782,7 @@ class CricketGameViewModel(
 
         val finalParticles: List<ConfettiParticle>
         val finalCheerTimer: Float
+        val finalCommentaryTimer: Float
         val finalShoutText: String
         val finalCallout: String
 
@@ -756,6 +803,7 @@ class CricketGameViewModel(
                     spread = 0.38f
                 )
                 finalCheerTimer = maxOf(cheerTimer, 3.2f)
+                finalCommentaryTimer = maxOf(commentaryTimer, 3.2f)
                 finalShoutText = milestoneBubble
                 finalCallout = if (centuryRuns == 100) "100! CENTURY!!" else "$centuryRuns! CENTURY!!"
             }
@@ -774,12 +822,14 @@ class CricketGameViewModel(
                     spread = 0.34f
                 )
                 finalCheerTimer = maxOf(cheerTimer, 2.7f)
+                finalCommentaryTimer = maxOf(commentaryTimer, 2.7f)
                 finalShoutText = milestoneBubble
                 finalCallout = if (fiftyRuns == 50) "50! HALF CENTURY!" else "$fiftyRuns! MILESTONE!"
             }
             else -> {
                 finalParticles = particles
                 finalCheerTimer = cheerTimer
+                finalCommentaryTimer = commentaryTimer
                 finalShoutText = shoutText
                 finalCallout = outcome.callout
             }
@@ -804,6 +854,7 @@ class CricketGameViewModel(
                 fielders = fielders,
                 runningState = runningState,
                 crowdCheerTimer = finalCheerTimer,
+                commentaryTimer = finalCommentaryTimer,
                 crowdShoutText = finalShoutText,
                 wicketShakeTimer = shakeTimer,
                 lastOutcome = outcome,

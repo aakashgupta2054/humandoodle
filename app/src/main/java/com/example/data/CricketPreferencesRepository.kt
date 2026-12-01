@@ -19,7 +19,8 @@ data class CricketPreferences(
     val bestEndless: Int = 0,
     val bestTwoOvers: Int = 0,
     val bestFiveOvers: Int = 0,
-    val soundEnabled: Boolean = true
+    val soundEnabled: Boolean = true,
+    val commentaryEnabled: Boolean = true
 ) {
     fun bestFor(mode: GameMode): Int = when (mode) {
         GameMode.ENDLESS -> bestEndless
@@ -35,6 +36,7 @@ class CricketPreferencesRepository(private val context: Context) {
         val BEST_TWO_OVERS = intPreferencesKey("best_two_overs")
         val BEST_FIVE_OVERS = intPreferencesKey("best_five_overs")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
+        val COMMENTARY_ENABLED = booleanPreferencesKey("commentary_enabled")
     }
 
     val preferencesFlow: Flow<CricketPreferences> = context.cricketDataStore.data.map { prefs ->
@@ -42,7 +44,8 @@ class CricketPreferencesRepository(private val context: Context) {
             bestEndless = prefs[Keys.BEST_ENDLESS] ?: 0,
             bestTwoOvers = prefs[Keys.BEST_TWO_OVERS] ?: 0,
             bestFiveOvers = prefs[Keys.BEST_FIVE_OVERS] ?: 0,
-            soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true
+            soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
+            commentaryEnabled = prefs[Keys.COMMENTARY_ENABLED] ?: true
         )
     }
 
@@ -63,6 +66,12 @@ class CricketPreferencesRepository(private val context: Context) {
     suspend fun setSoundEnabled(enabled: Boolean) {
         context.cricketDataStore.edit { prefs ->
             prefs[Keys.SOUND_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setCommentaryEnabled(enabled: Boolean) {
+        context.cricketDataStore.edit { prefs ->
+            prefs[Keys.COMMENTARY_ENABLED] = enabled
         }
     }
 }
