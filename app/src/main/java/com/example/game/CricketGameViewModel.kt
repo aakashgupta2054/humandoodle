@@ -41,6 +41,7 @@ class CricketGameViewModel(
     private var hitCheckCooldownSec = 0f
     private var pendingOutcome: ShotEvaluationResult? = null
     private var particleIdCounter = 0
+    private var shadowSwingCounter = 0
 
     // Active fielder chase target in normalized screen coordinates
     private var chasingFielderId: Int? = null
@@ -90,7 +91,7 @@ class CricketGameViewModel(
             soundEnabled = cachedPreferences.soundEnabled,
             commentaryEnabled = cachedPreferences.commentaryEnabled,
             fielders = MatchUiState.defaultFielders(),
-            calloutBanner = "PLAY BALL!"
+            calloutBanner = "PLAY GAME!"
         )
         ensureGameLoopRunning()
     }
@@ -172,13 +173,18 @@ class CricketGameViewModel(
             return
         }
 
-        // Practice / dry swing during bowler run-up or between balls: always animate bat immediately!
+        // Practice / dry swing during bowler run-up or between balls: cycle through real cricket shots!
         if (state.phase == PlayPhase.BOWLER_RUN_UP || state.phase == PlayPhase.BALL_RESULT_PAUSE) {
             soundEngine.playWhiff()
+            val shadowShot = shotEvaluator.selectShadowShotForDelivery(
+                plan = state.currentDelivery,
+                swingIndex = shadowSwingCounter++
+            )
             _uiState.update {
                 it.copy(
                     isSwinging = true,
-                    batSwingProgress = 0.01f
+                    batSwingProgress = 0.01f,
+                    activeShotType = shadowShot
                 )
             }
             return
@@ -241,18 +247,23 @@ class CricketGameViewModel(
             }
             launchHitBall(eval, state.ball.lateralX, state.ball.progress)
         } else {
-            // Whiffed! Animate bat swing, record early/late feedback, let ball continue (player can swing again when it arrives!)
+            // Whiffed! Animate matching cricket shot swing, record early/late feedback, let ball continue
             soundEngine.playWhiff()
             val feedback = if (state.ball.progress < plan.idealHitProgress) {
                 TimingFeedback.TOO_EARLY
             } else {
                 TimingFeedback.TOO_LATE
             }
+            val whiffShot = shotEvaluator.selectShadowShotForDelivery(
+                plan = plan,
+                swingIndex = shadowSwingCounter++
+            )
             bowlingAlgorithm.recordPlayerTiming(feedback)
             _uiState.update {
                 it.copy(
                     isSwinging = true,
                     batSwingProgress = 0.01f,
+                    activeShotType = whiffShot,
                     timingFeedback = feedback,
                     calloutBanner = ""
                 )
@@ -320,11 +331,15 @@ class CricketGameViewModel(
             0
         }
 
+        val isCaughtShot = eval.outcome == BallOutcome.CAUGHT
+        val isFieldedShot = !eval.outcome.isWicket && eval.outcome.runs in 1..3
+
         _uiState.update {
             it.copy(
                 phase = PlayPhase.BALL_HIT_FLYING,
                 isSwinging = true,
                 batSwingProgress = 0.01f,
+                activeShotType = eval.shotType,
                 timingFeedback = eval.feedback,
                 calloutBanner = eval.outcome.callout,
                 crowdCheerTimer = crowdCheerDuration,
@@ -340,7 +355,9 @@ class CricketGameViewModel(
                     peakHeight = eval.peakHeight,
                     progress = 0f,
                     isSix = eval.outcome == BallOutcome.SIX,
-                    isFour = eval.outcome == BallOutcome.FOUR
+                    isFour = eval.outcome == BallOutcome.FOUR,
+                    isCaught = isCaughtShot,
+                    isFielded = isFieldedShot
                 ),
                 runningState = RunningBetweenWicketsState(
                     active = runsToSprint > 0,
@@ -350,9 +367,13 @@ class CricketGameViewModel(
                     nonStrikerZ = 0.06f
                 ),
                 fielders = it.fielders.map { f ->
+                    val isChaser = f.id == chasingFielderId
                     f.copy(
-                        isChasing = f.id == chasingFielderId,
-                        isCelebrating = false
+                        isChasing = isChaser,
+                        isCelebrating = false,
+                        actionPose = if (isChaser) FielderActionPose.CHASING else FielderActionPose.IDLE,
+                        hasBallInHand = false,
+                        chaseProgress = 0f
                     )
                 },
                 particles = skyFireworks
@@ -413,7 +434,8 @@ class CricketGameViewModel(
         var nextSwinging = state.isSwinging
         var nextBatProgress = state.batSwingProgress
         if (nextSwinging) {
-            nextBatProgress += dt * 4.4f
+            val swingRate = if (state.activeShotType == CricketShotType.HELICOPTER_SHOT) 2.55f else 3.45f
+            nextBatProgress += dt * swingRate
             if (nextBatProgress >= 1f) {
                 nextBatProgress = 0f
                 nextSwinging = false
@@ -588,6 +610,7 @@ class CricketGameViewModel(
                     pendingOutcome = null
                     if (outcome != null) {
                         val isCaughtWicket = outcome.outcome == BallOutcome.CAUGHT
+                        val isGroundPickup = !outcome.outcome.isWicket && outcome.outcome.runs in 1..3
                         val finalFielders = if (isCaughtWicket) {
                             soundEngine.playWicketClatter()
                             soundEngine.playWicketCrowdReaction(
@@ -596,10 +619,50 @@ class CricketGameViewModel(
                                 isAllOut = (state.wickets + 1) >= state.mode.maxWickets
                             )
                             updatedFielders.map { f ->
-                                f.copy(isCelebrating = f.id == chasingFielderId, isChasing = false)
+                                if (f.id == chasingFielderId) {
+                                    f.copy(
+                                        isCelebrating = true,
+                                        isChasing = false,
+                                        actionPose = FielderActionPose.CAUGHT_BALL,
+                                        hasBallInHand = true,
+                                        chaseProgress = 1f
+                                    )
+                                } else {
+                                    f.copy(
+                                        isCelebrating = false,
+                                        isChasing = false,
+                                        actionPose = FielderActionPose.IDLE,
+                                        hasBallInHand = false
+                                    )
+                                }
+                            }
+                        } else if (isGroundPickup) {
+                            updatedFielders.map { f ->
+                                if (f.id == chasingFielderId) {
+                                    f.copy(
+                                        isChasing = false,
+                                        isCelebrating = false,
+                                        actionPose = FielderActionPose.HOLDING_BALL,
+                                        hasBallInHand = true,
+                                        chaseProgress = 1f
+                                    )
+                                } else {
+                                    f.copy(
+                                        isChasing = false,
+                                        actionPose = FielderActionPose.IDLE,
+                                        hasBallInHand = false
+                                    )
+                                }
                             }
                         } else {
-                            updatedFielders.map { it.copy(isChasing = false) }
+                            updatedFielders.map {
+                                it.copy(
+                                    isChasing = false,
+                                    actionPose = FielderActionPose.IDLE,
+                                    hasBallInHand = false,
+                                    chaseProgress = 0f
+                                )
+                            }
                         }
                         if (isCaughtWicket) {
                             commentaryEngine.speakOutCommentary(isCaught = true)
@@ -614,10 +677,29 @@ class CricketGameViewModel(
                             cheerTimer = if (isCaughtWicket) 0f else nextCheerTimer,
                             commentaryTimer = 0f,
                             shoutText = "",
-                            shakeTimer = if (isCaughtWicket) 0.55f else nextShakeTimer
+                            shakeTimer = if (isCaughtWicket) 0.55f else nextShakeTimer,
+                            preserveHitTarget = isCaughtWicket || isGroundPickup
                         )
                     }
                 } else {
+                    val flyingFielders = updatedFielders.map { f ->
+                        if (f.id == chasingFielderId) {
+                            val chaseP = (t / 0.86f).coerceIn(0f, 1f)
+                            val pose = when {
+                                state.hitTrajectory.isCaught && t >= 0.62f -> FielderActionPose.CATCHING_READY
+                                state.hitTrajectory.isFielded && t >= 0.70f -> FielderActionPose.PICKING_UP
+                                else -> FielderActionPose.CHASING
+                            }
+                            f.copy(
+                                isChasing = true,
+                                actionPose = pose,
+                                hasBallInHand = false,
+                                chaseProgress = chaseP
+                            )
+                        } else {
+                            f
+                        }
+                    }
                     _uiState.update {
                         it.copy(
                             isSwinging = nextSwinging,
@@ -626,7 +708,7 @@ class CricketGameViewModel(
                             commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
                             wicketShakeTimer = nextShakeTimer,
-                            fielders = updatedFielders,
+                            fielders = flyingFielders,
                             runningState = updatedRunning,
                             particles = nextParticles,
                             hitTrajectory = it.hitTrajectory.copy(progress = t)
@@ -677,7 +759,12 @@ class CricketGameViewModel(
             }
 
             PlayPhase.BALL_RESULT_PAUSE -> {
-                val pauseDuration = if (state.crowdCheerTimer > 0f) 0.85f else 0.65f
+                val showCatchOrPickup = state.lastOutcome == BallOutcome.CAUGHT || (state.lastOutcome?.runs in 1..3)
+                val pauseDuration = when {
+                    showCatchOrPickup -> 1.28f
+                    state.crowdCheerTimer > 0f -> 0.85f
+                    else -> 0.65f
+                }
                 if (phaseElapsedSec >= pauseDuration) {
                     phaseElapsedSec = 0f
                     chasingFielderId = null
@@ -688,17 +775,50 @@ class CricketGameViewModel(
                             stumpShatterProgress = 0f,
                             wicketShakeTimer = nextShakeTimer,
                             hitTrajectory = HitTrajectoryState(),
+                            returnThrow = ReturnThrowState(),
                             isSwinging = false,
                             batSwingProgress = 0f,
                             crowdCheerTimer = nextCheerTimer,
                             commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
-                            fielders = updatedFielders.map { f -> f.copy(isChasing = false, isCelebrating = false) },
+                            fielders = updatedFielders.map { f ->
+                                f.copy(
+                                    isChasing = false,
+                                    isCelebrating = false,
+                                    actionPose = FielderActionPose.IDLE,
+                                    hasBallInHand = false,
+                                    chaseProgress = 0f
+                                )
+                            },
                             runningState = RunningBetweenWicketsState(),
                             particles = nextParticles
                         )
                     }
                 } else {
+                    val holdEndSec = 0.45f
+                    val throwEndSec = 1.12f
+                    val throwActive = showCatchOrPickup && phaseElapsedSec >= holdEndSec
+                    val throwProgress = if (throwActive) {
+                        ((phaseElapsedSec - holdEndSec) / (throwEndSec - holdEndSec)).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    val throwFielders = if (throwActive) {
+                        updatedFielders.map { f ->
+                            if (f.id == chasingFielderId) {
+                                f.copy(
+                                    isCelebrating = false,
+                                    hasBallInHand = false,
+                                    actionPose = FielderActionPose.THROWING_TO_BOWLER,
+                                    chaseProgress = 1f
+                                )
+                            } else {
+                                f
+                            }
+                        }
+                    } else {
+                        updatedFielders
+                    }
                     _uiState.update {
                         it.copy(
                             isSwinging = nextSwinging,
@@ -707,7 +827,18 @@ class CricketGameViewModel(
                             commentaryTimer = nextCommentaryTimer,
                             crowdShoutText = nextShoutText,
                             wicketShakeTimer = nextShakeTimer,
-                            fielders = updatedFielders,
+                            returnThrow = if (throwActive) {
+                                ReturnThrowState(
+                                    active = true,
+                                    fromFielderId = chasingFielderId ?: -1,
+                                    progress = throwProgress,
+                                    fromEndX = state.hitTrajectory.endX,
+                                    fromEndZ = state.hitTrajectory.endZ
+                                )
+                            } else {
+                                ReturnThrowState()
+                            },
+                            fielders = throwFielders,
                             particles = nextParticles
                         )
                     }
@@ -724,8 +855,13 @@ class CricketGameViewModel(
         dt: Float
     ): List<FielderState> {
         return fielders.map { fielder ->
+            if (phase == PlayPhase.BALL_RESULT_PAUSE &&
+                (fielder.hasBallInHand || fielder.actionPose == FielderActionPose.THROWING_TO_BOWLER)
+            ) {
+                return@map fielder
+            }
             val (tx, ty, speed) = if (phase == PlayPhase.BALL_HIT_FLYING && fielder.id == chasingFielderId) {
-                Triple(chaseTargetX, chaseTargetY, 0.55f)
+                Triple(chaseTargetX, chaseTargetY, 0.85f)
             } else {
                 Triple(fielder.homeX, fielder.homeY, 0.35f)
             }
@@ -789,7 +925,8 @@ class CricketGameViewModel(
         cheerTimer: Float,
         commentaryTimer: Float,
         shoutText: String,
-        shakeTimer: Float
+        shakeTimer: Float,
+        preserveHitTarget: Boolean = false
     ) {
         val state = _uiState.value
         val outcome = eval.outcome
@@ -905,7 +1042,12 @@ class CricketGameViewModel(
                 isSwinging = isSwinging,
                 batSwingProgress = batProgress,
                 ball = BallRenderState(isVisible = false),
-                hitTrajectory = HitTrajectoryState(active = false),
+                hitTrajectory = if (preserveHitTarget) {
+                    it.hitTrajectory.copy(active = false, progress = 1f)
+                } else {
+                    HitTrajectoryState(active = false)
+                },
+                returnThrow = ReturnThrowState(),
                 fielders = fielders,
                 runningState = runningState,
                 crowdCheerTimer = finalCheerTimer,

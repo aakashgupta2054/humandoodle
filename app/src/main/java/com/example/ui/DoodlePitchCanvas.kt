@@ -47,17 +47,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.game.BallOutcome
+import com.example.game.FielderActionPose
 import com.example.game.MatchUiState
 import com.example.game.PlayPhase
-import com.example.ui.theme.AustraliaGold
-import com.example.ui.theme.AustraliaGreen
-import com.example.ui.theme.AustraliaGreenDark
 import com.example.ui.theme.BoundaryGold
 import com.example.ui.theme.ChalkWhite
 import com.example.ui.theme.CreaseChalk
-import com.example.ui.theme.CricketBallHighlight
 import com.example.ui.theme.CricketBallRed
-import com.example.ui.theme.FloodlightGlow
 import com.example.ui.theme.FourEmerald
 import com.example.ui.theme.IndiaBlue
 import com.example.ui.theme.IndiaBlueDark
@@ -76,7 +72,6 @@ import com.example.ui.theme.PitchTurfDeep
 import com.example.ui.theme.PitchTurfLight
 import com.example.ui.theme.ScoreboardSlate
 import com.example.ui.theme.SixerOrange
-import com.example.ui.theme.SkinCream
 import com.example.ui.theme.SkyBlueDoodle
 import com.example.ui.theme.StadiumBenchPlank
 import com.example.ui.theme.StadiumBenchSeat
@@ -85,8 +80,6 @@ import com.example.ui.theme.StadiumStandsBottom
 import com.example.ui.theme.StadiumStandsTop
 import com.example.ui.theme.StadiumTierStep
 import com.example.ui.theme.WicketCrimson
-import com.example.ui.theme.WillowWood
-import com.example.ui.theme.WillowWoodDark
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -102,8 +95,10 @@ fun DoodlePitchCanvas(
     state: MatchUiState,
     onPitchTap: () -> Unit,
     modifier: Modifier = Modifier,
+    headerBottomDp: Dp = 124.dp,
     bannerTopPadding: Dp = 170.dp,
-    minStadiumRoofDp: Dp = 224.dp
+    minStadiumRoofDp: Dp = 224.dp,
+    bottomReservedDp: Dp = 112.dp
 ) {
     val tapRipples = remember { mutableStateListOf<TapRipple>() }
     var frameNanos by remember { mutableLongStateOf(0L) }
@@ -142,14 +137,18 @@ fun DoodlePitchCanvas(
             val w = size.width
             val h = size.height
 
-            val stadiumRoofY = maxOf(h * 0.28f, minStadiumRoofDp.toPx()).coerceAtMost(h * 0.37f)
-            val horizonY = (stadiumRoofY + h * 0.11f).coerceAtMost(h * 0.47f)
-            val farCreaseY = horizonY + h * 0.045f
-            val nearCreaseY = h * 0.78f
-            val stumpsY = h * 0.83f
+            val bottomReservedPx = bottomReservedDp.toPx()
+            val playBottomY = (h - bottomReservedPx).coerceAtLeast(h * 0.56f)
 
-            val farHalfW = w * 0.09f
-            val nearHalfW = w * 0.27f
+            val stadiumRoofY = maxOf(h * 0.29f, minStadiumRoofDp.toPx()).coerceAtMost(playBottomY * 0.45f)
+            val horizonY = (stadiumRoofY + (playBottomY - stadiumRoofY) * 0.19f).coerceAtMost(playBottomY * 0.56f)
+            val farCreaseY = horizonY + (playBottomY - horizonY) * 0.08f
+            val stumpsY = (playBottomY - 18.dp.toPx()).coerceAtLeast(farCreaseY + (playBottomY - farCreaseY) * 0.74f)
+            val nearCreaseY = stumpsY - ((stumpsY - farCreaseY) * 0.11f).coerceIn(18.dp.toPx(), 34.dp.toPx())
+
+            val nearHalfW = minOf(w * 0.27f, h * 0.25f, 155.dp.toPx()).coerceAtLeast(64.dp.toPx())
+            val farHalfW = (nearHalfW * 0.34f).coerceIn(22.dp.toPx(), 54.dp.toPx())
+            val characterScale = ((playBottomY - farCreaseY) / 360.dp.toPx()).coerceIn(0.74f, 1.22f)
 
             fun projectPitch(lateralX: Float, z: Float): Offset {
                 val clampedZ = z.coerceIn(-0.95f, 1.25f)
@@ -180,27 +179,62 @@ fun DoodlePitchCanvas(
                 )
             }
 
-            // Visible open sky band between scoreboard header and stadium roof
-            val skySafeTopY = (bannerTopPadding.toPx() - 4.dp.toPx()).coerceAtLeast(h * 0.08f)
-            val skyOpenBottomY = (stadiumRoofY - 10.dp.toPx()).coerceAtLeast(skySafeTopY + 24.dp.toPx())
-            val cloudY = (skySafeTopY + (skyOpenBottomY - skySafeTopY) * 0.52f)
-                .coerceIn(h * 0.10f, (stadiumRoofY - 14.dp.toPx()).coerceAtLeast(h * 0.10f))
+            // Visible open sky band strictly below scoreboard header and above stadium roof
+            val minLightGapPx = if (h < 520.dp.toPx()) 10.dp.toPx() else 16.dp.toPx()
+            val floodlightSafeTopY = (headerBottomDp.toPx() + minLightGapPx)
+                .coerceAtMost((stadiumRoofY - 36.dp.toPx()).coerceAtLeast(h * 0.08f))
+            val skySafeTopY = (bannerTopPadding.toPx() + 2.dp.toPx()).coerceAtLeast(floodlightSafeTopY)
+            val skyOpenBottomY = (stadiumRoofY - 10.dp.toPx()).coerceAtLeast(skySafeTopY + 12.dp.toPx())
+            val cloudY = (skySafeTopY + (skyOpenBottomY - skySafeTopY) * 0.48f)
+                .coerceIn(skySafeTopY + 6.dp.toPx(), (stadiumRoofY - 12.dp.toPx()).coerceAtLeast(skySafeTopY + 6.dp.toPx()))
 
-            // Fluffy Doodle Clouds & Stadium Floodlight Towers (lights turn ON at night!)
-            val leftTowerBase = Offset(w * 0.08f, stadiumRoofY + 6.dp.toPx())
-            val rightTowerBase = Offset(w * 0.92f, stadiumRoofY + 6.dp.toPx())
+            // 4 International Stadium Floodlight Pylons rising behind the stadium bowl + fluffy clouds
+            drawStadiumFloodlight(
+                base = Offset(w * 0.22f, stadiumRoofY + 10.dp.toPx()),
+                w = w,
+                h = h,
+                lightOnFactor = nightFactor,
+                towerScale = 0.80f,
+                tiltDeg = 8f,
+                maxTopY = floodlightSafeTopY
+            )
+            drawStadiumFloodlight(
+                base = Offset(w * 0.78f, stadiumRoofY + 10.dp.toPx()),
+                w = w,
+                h = h,
+                lightOnFactor = nightFactor,
+                towerScale = 0.80f,
+                tiltDeg = -8f,
+                maxTopY = floodlightSafeTopY
+            )
             drawDoodleCloud(
-                center = Offset(w * 0.21f, cloudY),
-                radius = (w * 0.050f).coerceIn(15.dp.toPx(), 21.dp.toPx()),
+                center = Offset(w * 0.36f, cloudY),
+                radius = (w * 0.042f).coerceIn(12.dp.toPx(), 17.dp.toPx()),
                 nightFactor = nightFactor
             )
             drawDoodleCloud(
-                center = Offset(w * 0.78f, (cloudY + 3.dp.toPx()).coerceAtMost(stadiumRoofY - 13.dp.toPx())),
-                radius = (w * 0.056f).coerceIn(17.dp.toPx(), 23.dp.toPx()),
+                center = Offset(w * 0.64f, (cloudY + 3.dp.toPx()).coerceAtMost((stadiumRoofY - 12.dp.toPx()).coerceAtLeast(skySafeTopY + 6.dp.toPx()))),
+                radius = (w * 0.045f).coerceIn(13.dp.toPx(), 18.dp.toPx()),
                 nightFactor = nightFactor
             )
-            drawStadiumFloodlight(base = leftTowerBase, w = w, h = h, lightOnFactor = nightFactor)
-            drawStadiumFloodlight(base = rightTowerBase, w = w, h = h, lightOnFactor = nightFactor)
+            drawStadiumFloodlight(
+                base = Offset(w * 0.085f, stadiumRoofY + 12.dp.toPx()),
+                w = w,
+                h = h,
+                lightOnFactor = nightFactor,
+                towerScale = 1.0f,
+                tiltDeg = 13f,
+                maxTopY = floodlightSafeTopY
+            )
+            drawStadiumFloodlight(
+                base = Offset(w * 0.915f, stadiumRoofY + 12.dp.toPx()),
+                w = w,
+                h = h,
+                lightOnFactor = nightFactor,
+                towerScale = 1.0f,
+                tiltDeg = -13f,
+                maxTopY = floodlightSafeTopY
+            )
 
             // Sky Celebration Fireworks & Sparkles (both sides on 4, 6, 50 & 100!) drawn cleanly in the sky above the stadium
             if (state.particles.isNotEmpty()) {
@@ -213,17 +247,19 @@ fun DoodlePitchCanvas(
                 )
             }
 
-            // 2. Authentic Multi-Tiered Cricket Stadium Bowl, Canopy Roof & Pavilion
+            // 2. Authentic International Multi-Tiered Cricket Stadium Bowl, Canopy Roof & Pavilion
             drawStadiumStands(
                 w = w,
                 roofY = stadiumRoofY,
                 horizonY = horizonY,
+                runs = state.runs,
+                wickets = state.wickets,
                 cheering = state.crowdCheerTimer > 0f,
                 cheerTimer = state.crowdCheerTimer,
                 nightFactor = nightFactor
             )
 
-            // 3. Outfield Grass with authentic stadium concentric mowed turf bands
+            // 3. International Stadium Outfield Grass (Radial Sunburst + Circular Mowed Rings)
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(PitchTurfDark, PitchTurfLight, PitchTurfDeep),
@@ -234,14 +270,37 @@ fun DoodlePitchCanvas(
                 size = Size(w, h - horizonY)
             )
 
-            // Alternating mowed grass rings curving smoothly with the oval stadium ground
+            // Signature broadcast radial sunburst mowing wedges fanning out across the oval outfield
+            val sunburstCenter = Offset(w * 0.5f, horizonY + (h - horizonY) * 0.20f)
+            val wedgeCount = 12
+            for (wi in 0 until wedgeCount) {
+                if (wi % 2 == 0) {
+                    val startFrac = wi.toFloat() / wedgeCount
+                    val endFrac = (wi + 1).toFloat() / wedgeCount
+                    val a1 = -0.15f + startFrac * (PI.toFloat() + 0.30f)
+                    val a2 = -0.15f + endFrac * (PI.toFloat() + 0.30f)
+                    val rayLen = maxOf(w, h) * 1.15f
+                    val wedgePath = Path().apply {
+                        moveTo(sunburstCenter.x, sunburstCenter.y)
+                        lineTo(sunburstCenter.x + cos(a1) * rayLen, sunburstCenter.y + sin(a1) * rayLen)
+                        lineTo(sunburstCenter.x + cos(a2) * rayLen, sunburstCenter.y + sin(a2) * rayLen)
+                        close()
+                    }
+                    drawPath(
+                        path = wedgePath,
+                        color = PitchTurfDeep.copy(alpha = 0.14f)
+                    )
+                }
+            }
+
+            // Concentric circular mowed grass rings curving smoothly around the stadium ground
             val bandCount = 8
             val bandH = (h - horizonY) / bandCount
             for (i in 0 until bandCount) {
                 if (i % 2 == 0) {
                     val yTop = horizonY + i * bandH
                     val yBot = yTop + bandH
-                    val arch = h * 0.018f
+                    val arch = h * 0.020f
                     val turfBand = Path().apply {
                         moveTo(0f, yTop + arch)
                         quadraticTo(w * 0.5f, yTop - arch, w, yTop + arch)
@@ -251,41 +310,46 @@ fun DoodlePitchCanvas(
                     }
                     drawPath(
                         path = turfBand,
-                        color = Color.White.copy(alpha = 0.055f)
+                        color = Color.White.copy(alpha = 0.048f)
                     )
                 }
             }
 
-            // Subtle vertical center-strip mow lines flanking the pitch square
-            val squareLeft = w * 0.5f - nearHalfW * 1.45f
-            val squareWidth = nearHalfW * 2.90f
-            drawRect(
-                color = PitchTurfLight.copy(alpha = 0.14f),
-                topLeft = Offset(squareLeft, horizonY),
-                size = Size(squareWidth, h - horizonY)
-            )
-
-            // 30-yard inner fielding restriction oval around the cricket pitch
+            // 30-yard inner fielding restriction oval around the central pitch square
+            val ovalWidth = minOf(w * 0.76f, nearHalfW * 3.1f)
             drawOval(
-                color = CreaseChalk.copy(alpha = 0.32f),
-                topLeft = Offset(w * 0.08f, horizonY + h * 0.16f),
-                size = Size(w * 0.84f, h * 0.64f),
+                color = CreaseChalk.copy(alpha = 0.38f),
+                topLeft = Offset(w * 0.5f - ovalWidth * 0.5f, farCreaseY - 12.dp.toPx()),
+                size = Size(ovalWidth, (nearCreaseY - farCreaseY) + 50.dp.toPx()),
                 style = Stroke(
-                    width = 1.8.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
+                    width = 1.9.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f), 0f)
                 )
             )
 
-            // Subtle night stadium ambience (floodlight towers stay lit ON without spotlight focus cones)
+            // Night stadium ambience + crisp cool-white LED illumination across pitch & stands
             if (nightFactor > 0.02f) {
                 drawRect(
-                    color = NightSkyTop.copy(alpha = 0.20f * nightFactor),
+                    color = NightSkyTop.copy(alpha = 0.16f * nightFactor),
                     topLeft = Offset(0f, stadiumRoofY),
                     size = Size(w, h - stadiumRoofY)
                 )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFEAF5FF).copy(alpha = 0.10f * nightFactor),
+                            Color(0xFFC8E6FF).copy(alpha = 0.04f * nightFactor),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.5f, (farCreaseY + nearCreaseY) * 0.5f),
+                        radius = w * 0.55f
+                    ),
+                    radius = w * 0.55f,
+                    center = Offset(w * 0.5f, (farCreaseY + nearCreaseY) * 0.5f)
+                )
             }
 
-            // Stadium Perimeter Advertising Boards, Sightscreen & Front-Row Crowd
+            // Stadium Perimeter LED Advertising Boards, Sightscreen & Front-Row Crowd
             drawDoodleCrowd(
                 width = w,
                 horizonY = horizonY,
@@ -293,31 +357,99 @@ fun DoodlePitchCanvas(
                 cheerTimer = state.crowdCheerTimer
             )
 
-            // Original Stadium Padded Boundary Rope (alternating crisp white & accent segments)
+            // International Padded Boundary Cushions ("Toblerone" cushions) along the curved boundary rope
+            val ropeStart = Offset(0f, horizonY + h * 0.16f)
+            val ropeCtrl = Offset(w * 0.5f, horizonY + h * 0.004f)
+            val ropeEnd = Offset(w, horizonY + h * 0.16f)
             val ropePath = Path().apply {
-                moveTo(0f, horizonY + h * 0.13f)
-                quadraticTo(w * 0.5f, horizonY + h * 0.01f, w, horizonY + h * 0.13f)
+                moveTo(ropeStart.x, ropeStart.y)
+                quadraticTo(ropeCtrl.x, ropeCtrl.y, ropeEnd.x, ropeEnd.y)
             }
             drawPath(
                 path = ropePath,
-                color = InkBlack.copy(alpha = 0.35f),
-                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                color = InkBlack.copy(alpha = 0.32f),
+                style = Stroke(width = 5.5.dp.toPx(), cap = StrokeCap.Round)
             )
             drawPath(
                 path = ropePath,
-                color = BoundaryGold.copy(alpha = 0.90f),
-                style = Stroke(width = 3.6.dp.toPx(), cap = StrokeCap.Round)
+                color = CreaseChalk.copy(alpha = 0.88f),
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
             )
-            drawPath(
-                path = ropePath,
-                color = CreaseChalk.copy(alpha = 0.96f),
-                style = Stroke(
-                    width = 3.6.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(20f, 16f), 0f)
-                )
-            )
+            val cushionColors = listOf(IndiaBlue, BoundaryGold, FourEmerald, ChalkWhite)
+            val cushionCount = 24
+            val cushionW = (w / cushionCount) * 0.76f
+            val cushionH = 5.4.dp.toPx()
+            for (ci in 0..cushionCount) {
+                val u = ci.toFloat() / cushionCount
+                val omt = 1f - u
+                val cx = omt * omt * ropeStart.x + 2f * omt * u * ropeCtrl.x + u * u * ropeEnd.x
+                val cy = omt * omt * ropeStart.y + 2f * omt * u * ropeCtrl.y + u * u * ropeEnd.y
+                val dx = 2f * omt * (ropeCtrl.x - ropeStart.x) + 2f * u * (ropeEnd.x - ropeCtrl.x)
+                val dy = 2f * omt * (ropeCtrl.y - ropeStart.y) + 2f * u * (ropeEnd.y - ropeCtrl.y)
+                val angleDeg = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                rotate(degrees = angleDeg, pivot = Offset(cx, cy)) {
+                    drawRoundRect(
+                        color = InkBlack.copy(alpha = 0.30f),
+                        topLeft = Offset(cx - cushionW / 2f, cy - cushionH / 2f + 1.5.dp.toPx()),
+                        size = Size(cushionW, cushionH),
+                        cornerRadius = CornerRadius(1.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = cushionColors[ci % cushionColors.size],
+                        topLeft = Offset(cx - cushionW / 2f, cy - cushionH / 2f),
+                        size = Size(cushionW, cushionH),
+                        cornerRadius = CornerRadius(1.5.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = InkBlack.copy(alpha = 0.55f),
+                        topLeft = Offset(cx - cushionW / 2f, cy - cushionH / 2f),
+                        size = Size(cushionW, cushionH),
+                        cornerRadius = CornerRadius(1.5.dp.toPx()),
+                        style = Stroke(width = 0.9.dp.toPx())
+                    )
+                }
+            }
 
-            // 4. Perspective Clay Cricket Pitch with authentic crease box & scuff marks
+            // 4. Center Pitch Square ("The Square") with adjacent practice strips + Main Match Pitch
+            val squareTopHalfW = farHalfW * 2.55f
+            val squareBotHalfW = nearHalfW * 1.95f
+            val pitchSquarePath = Path().apply {
+                moveTo(w * 0.5f - squareTopHalfW, farCreaseY)
+                lineTo(w * 0.5f + squareTopHalfW, farCreaseY)
+                lineTo(w * 0.5f + squareBotHalfW, stumpsY + 22.dp.toPx())
+                lineTo(w * 0.5f - squareBotHalfW, stumpsY + 22.dp.toPx())
+                close()
+            }
+            drawPath(
+                path = pitchSquarePath,
+                color = Color(0xFF4CA84E).copy(alpha = 0.42f)
+            )
+            // Adjacent unused/practice pitch strips left & right of the match pitch
+            listOf(-1.68f, 1.68f).forEach { stripOffset ->
+                val stripHalfTop = farHalfW * 0.62f
+                val stripHalfBot = nearHalfW * 0.54f
+                val topCenter = w * 0.5f + farHalfW * stripOffset
+                val botCenter = w * 0.5f + nearHalfW * stripOffset * 0.90f
+                val adjStrip = Path().apply {
+                    moveTo(topCenter - stripHalfTop, farCreaseY + 2.dp.toPx())
+                    lineTo(topCenter + stripHalfTop, farCreaseY + 2.dp.toPx())
+                    lineTo(botCenter + stripHalfBot, stumpsY + 22.dp.toPx())
+                    lineTo(botCenter - stripHalfBot, stumpsY + 22.dp.toPx())
+                    close()
+                }
+                drawPath(
+                    path = adjStrip,
+                    color = PitchClayShadow.copy(alpha = 0.34f)
+                )
+                drawLine(
+                    color = CreaseChalk.copy(alpha = 0.25f),
+                    start = Offset(topCenter - stripHalfTop * 0.85f, farCreaseY + 6.dp.toPx()),
+                    end = Offset(topCenter + stripHalfTop * 0.85f, farCreaseY + 6.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+
+            // Main Match Clay Cricket Pitch with authentic crease box & scuff marks
             val pitchPath = Path().apply {
                 moveTo(w * 0.5f - farHalfW, farCreaseY)
                 lineTo(w * 0.5f + farHalfW, farCreaseY)
@@ -433,35 +565,77 @@ fun DoodlePitchCanvas(
                 )
             )
 
-            // 6. Fielders Set Around the Outfield
+            // 6. Fielders Set Around the Outfield (kept cleanly inside visible grass above bat button)
+            val outfieldTopY = horizonY + 14.dp.toPx()
+            val outfieldBotY = (playBottomY - 18.dp.toPx()).coerceAtLeast(outfieldTopY + 40.dp.toPx())
+            val fielderSpanX = minOf(w, h * 1.35f)
+            val ht = state.hitTrajectory
+            val rt = state.returnThrow
+            val targetBallX = if (rt.active) rt.fromEndX else ht.endX
+            val targetBallZ = if (rt.active) rt.fromEndZ else ht.endZ
+            val rawBallEnd = projectPitch(targetBallX, targetBallZ)
+            val clampedBallEnd = Offset(
+                rawBallEnd.x.coerceIn(24.dp.toPx(), w - 24.dp.toPx()),
+                rawBallEnd.y.coerceIn(outfieldTopY, outfieldBotY)
+            )
             state.fielders.forEach { fielder ->
-                val fPos = Offset(fielder.currentX * w, fielder.currentY * h)
-                val fScale = (0.60f + 0.30f * ((fielder.currentY - 0.35f) / 0.50f)).coerceIn(0.58f, 0.92f)
+                val homeFyNorm = ((fielder.homeY - 0.38f) / 0.47f).coerceIn(0.06f, 0.96f)
+                val homeFx = (w * 0.5f + (fielder.homeX - 0.5f) * fielderSpanX)
+                    .coerceIn(22.dp.toPx(), w - 22.dp.toPx())
+                val homeFy = outfieldTopY + (outfieldBotY - outfieldTopY) * homeFyNorm
+                val homePos = Offset(homeFx, homeFy)
+
+                val atBallSpot = (fielder.isChasing ||
+                    fielder.hasBallInHand ||
+                    fielder.actionPose == FielderActionPose.THROWING_TO_BOWLER) &&
+                    (ht.isCaught || ht.isFielded || rt.active)
+
+                val fPos = if (atBallSpot) {
+                    lerpOffset(homePos, clampedBallEnd, smoothStep(fielder.chaseProgress))
+                } else {
+                    val fyNorm = ((fielder.currentY - 0.38f) / 0.47f).coerceIn(0.06f, 0.96f)
+                    val fx = (w * 0.5f + (fielder.currentX - 0.5f) * fielderSpanX)
+                        .coerceIn(22.dp.toPx(), w - 22.dp.toPx())
+                    val fy = outfieldTopY + (outfieldBotY - outfieldTopY) * fyNorm
+                    Offset(fx, fy)
+                }
+
+                val depthNorm = ((fPos.y - outfieldTopY) / (outfieldBotY - outfieldTopY).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                val fScale = ((0.60f + 0.30f * depthNorm) * characterScale).coerceIn(0.54f, 0.98f)
                 drawDoodleFielder(
                     baseCenter = fPos,
                     scale = fScale,
-                    isChasing = fielder.isChasing,
-                    isCelebrating = fielder.isCelebrating,
-                    animSeed = state.hitTrajectory.progress + fielder.id * 0.37f
+                    actionPose = fielder.actionPose,
+                    hasBallInHand = fielder.hasBallInHand,
+                    facingTowardPitchX = if (fPos.x < w * 0.5f) 1f else -1f,
+                    animSeed = state.hitTrajectory.progress + fielder.id * 0.37f,
+                    fielderId = fielder.id
                 )
             }
 
             // 7. Far-End Stumps, Non-Striker & Animated Doodle Bowler
             drawStumps(
                 center = Offset(w * 0.5f, farCreaseY),
-                scale = 0.40f,
+                scale = 0.40f * characterScale,
                 shatterProgress = 0f
             )
+            val bowlerHasBall = state.phase == PlayPhase.BOWLER_RUN_UP ||
+                state.phase == PlayPhase.READY_TO_START ||
+                (rt.active && rt.progress >= 1f)
+            val bowlerReceivingThrow = rt.active && rt.progress < 1f
             drawDoodleBowler(
                 baseCenter = Offset(w * 0.5f - farHalfW * 0.55f, farCreaseY - 4.dp.toPx()),
                 runUpProgress = state.bowlerRunUpProgress,
-                isBallInFlight = state.phase == PlayPhase.BALL_IN_FLIGHT
+                isBallInFlight = state.phase == PlayPhase.BALL_IN_FLIGHT,
+                bowlerHasBall = bowlerHasBall,
+                isReceivingThrow = bowlerReceivingThrow,
+                scale = characterScale
             )
             if (!state.runningState.active) {
                 val nonStrikerPos = projectPitch(0.56f, 0.06f)
                 drawRunningBatsman(
                     baseCenter = nonStrikerPos,
-                    scale = 0.48f,
+                    scale = 0.48f * characterScale,
                     stridePhase = 0f,
                     isRunning = false
                 )
@@ -489,18 +663,24 @@ fun DoodlePitchCanvas(
                 )
             }
 
-            // 9. Hit Ball Flight Arc (visibly crosses boundary rope on 4 & soars over stands on 6!)
+            // 9. Hit Ball Flight Arc (visibly crosses boundary rope on 4, soars on 6, drops into hands on catch & stops at pickup!)
             if (state.hitTrajectory.active) {
-                val ht = state.hitTrajectory
                 val t = ht.progress
-                val curX = ht.startX + (ht.endX - ht.startX) * t
-                val curZ = ht.startZ + (ht.endZ - ht.startZ) * t
-                val curPos = projectPitch(curX, curZ)
-                val arcHeight = if (ht.isFour) {
-                    // Two-bounce racing skimmer crossing right over the white boundary rope
-                    abs(sin(t * PI.toFloat() * 2.1f)) * (1f - t * 0.45f) * ht.peakHeight * 145.dp.toPx()
+                val curPos = if (ht.isCaught || ht.isFielded) {
+                    val startPos = projectPitch(ht.startX, ht.startZ)
+                    lerpOffset(startPos, clampedBallEnd, t)
                 } else {
-                    4f * ht.peakHeight * t * (1f - t) * 245.dp.toPx()
+                    val curX = ht.startX + (ht.endX - ht.startX) * t
+                    val curZ = ht.startZ + (ht.endZ - ht.startZ) * t
+                    projectPitch(curX, curZ)
+                }
+                val arcHeight = when {
+                    ht.isFour -> abs(sin(t * PI.toFloat() * 2.1f)) * (1f - t * 0.45f) * ht.peakHeight * 145.dp.toPx()
+                    ht.isCaught -> {
+                        val handHeightAtCatch = 24.dp.toPx() * characterScale * (t * t)
+                        4f * ht.peakHeight * t * (1f - t) * 215.dp.toPx() + handHeightAtCatch
+                    }
+                    else -> 4f * ht.peakHeight * t * (1f - t) * 245.dp.toPx()
                 }
                 val scale = (1.15f - 0.52f * t).coerceIn(0.46f, 1.15f)
                 val ballRadius = 9.dp.toPx() * scale
@@ -522,10 +702,40 @@ fun DoodlePitchCanvas(
                 )
             }
 
+            // 9b. Visible Return Throw Arc from Fielder Back to Bowler
+            if (rt.active && rt.progress < 1f) {
+                val p = rt.progress
+                val throwSideOffset = if (clampedBallEnd.x < w * 0.5f) 6.dp.toPx() else -6.dp.toPx()
+                val startThrowPos = Offset(
+                    clampedBallEnd.x + throwSideOffset,
+                    clampedBallEnd.y - 26.dp.toPx() * characterScale
+                )
+                val bowlerBasePos = Offset(w * 0.5f - farHalfW * 0.55f, farCreaseY - 4.dp.toPx())
+                val bowlerCatchPos = Offset(
+                    bowlerBasePos.x + 2.dp.toPx() * characterScale,
+                    bowlerBasePos.y - 24.dp.toPx() * characterScale
+                )
+                val groundNow = lerpOffset(clampedBallEnd, bowlerBasePos, p)
+                val airNow = lerpOffset(startThrowPos, bowlerCatchPos, p)
+                val throwArcLift = sin(p * PI.toFloat()) * 62.dp.toPx() * characterScale
+                val throwBallRadius = (6.8f - 3.4f * p).dp.toPx() * characterScale
+
+                drawOval(
+                    color = InkBlack.copy(alpha = 0.18f),
+                    topLeft = Offset(groundNow.x - throwBallRadius * 0.8f, groundNow.y - throwBallRadius * 0.3f),
+                    size = Size(throwBallRadius * 1.6f, throwBallRadius * 0.6f)
+                )
+                drawCricketBall(
+                    center = Offset(airNow.x, airNow.y - throwArcLift),
+                    radius = throwBallRadius,
+                    rotationDeg = p * 720f
+                )
+            }
+
             // 10. Near-End Stumps
             drawStumps(
                 center = Offset(w * 0.5f, stumpsY),
-                scale = 0.96f,
+                scale = 0.96f * characterScale,
                 shatterProgress = state.stumpShatterProgress
             )
 
@@ -533,7 +743,7 @@ fun DoodlePitchCanvas(
             if (state.runningState.active) {
                 val r = state.runningState
                 val strikerPos = projectPitch(-0.56f, r.strikerZ)
-                val strikerScale = (0.48f + 0.50f * r.strikerZ).coerceIn(0.46f, 0.98f)
+                val strikerScale = ((0.48f + 0.50f * r.strikerZ) * characterScale).coerceIn(0.42f, 1.10f)
                 drawRunningBatsman(
                     baseCenter = strikerPos,
                     scale = strikerScale,
@@ -542,7 +752,7 @@ fun DoodlePitchCanvas(
                 )
 
                 val nonStrikerPos = projectPitch(0.56f, r.nonStrikerZ)
-                val nonStrikerScale = (0.48f + 0.50f * r.nonStrikerZ).coerceIn(0.46f, 0.98f)
+                val nonStrikerScale = ((0.48f + 0.50f * r.nonStrikerZ) * characterScale).coerceIn(0.42f, 1.10f)
                 drawRunningBatsman(
                     baseCenter = nonStrikerPos,
                     scale = nonStrikerScale,
@@ -551,10 +761,12 @@ fun DoodlePitchCanvas(
                 )
             } else {
                 drawDoodleBatsman(
-                    creaseCenter = Offset(w * 0.5f - nearHalfW * 0.58f, nearCreaseY + 6.dp.toPx()),
+                    creaseCenter = Offset(w * 0.5f - nearHalfW * 0.30f, nearCreaseY + 6.dp.toPx() * characterScale),
                     swingProgress = state.batSwingProgress,
                     isSwinging = state.isSwinging,
-                    isOut = state.phase == PlayPhase.WICKET_SHATTER
+                    shotType = state.activeShotType,
+                    isOut = state.phase == PlayPhase.WICKET_SHATTER,
+                    scale = characterScale
                 )
             }
 
@@ -611,10 +823,15 @@ fun DoodlePitchCanvas(
             )
 
             val isNumericCallout = state.calloutBanner.all { it.isDigit() }
+            val calloutFontSize = if (bannerTopPadding < 92.dp) {
+                if (isNumericCallout) 24.sp else 19.sp
+            } else {
+                if (isNumericCallout) 29.sp else 23.sp
+            }
             Text(
                 text = state.calloutBanner,
                 style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = if (isNumericCallout) 29.sp else 23.sp,
+                    fontSize = calloutFontSize,
                     fontWeight = FontWeight.ExtraBold,
                     shadow = simpleTextShadow
                 ),
@@ -631,66 +848,182 @@ private fun DrawScope.drawStadiumFloodlight(
     base: Offset,
     w: Float,
     h: Float,
-    lightOnFactor: Float
+    lightOnFactor: Float,
+    towerScale: Float = 1.0f,
+    tiltDeg: Float = 10f,
+    maxTopY: Float = 0f
 ) {
-    val poleTopY = base.y - h * 0.13f
-    // Lattice pole
+    val bankW = (w * 0.115f).coerceIn(32.dp.toPx(), 58.dp.toPx()) * towerScale
+    val bankH = (22.dp * towerScale).toPx()
+    val tiltRad = abs(tiltDeg) * (PI / 180.0)
+    val halfHeadExtentY = (bankW / 2f) * sin(tiltRad).toFloat() +
+        (bankH / 2f) * cos(tiltRad).toFloat() +
+        3.dp.toPx() * towerScale
+
+    val desiredMastH = (h * 0.125f) * towerScale
+    val maxAllowedHeadCenterY = maxTopY + halfHeadExtentY
+    val maxAllowedMastH = (base.y - maxAllowedHeadCenterY).coerceAtLeast(18.dp.toPx())
+    val mastH = minOf(desiredMastH, maxAllowedMastH)
+
+    val headCenter = Offset(base.x, base.y - mastH)
+    val baseHalfW = (w * 0.017f).coerceIn(5.5.dp.toPx(), 10.dp.toPx()) * towerScale
+    val topHalfW = baseHalfW * 0.42f
+
+    // 1. Tapered Steel Lattice Pylon Mast (with diagonal truss X-bracing & service catwalk collar)
+    val mastOutline = Path().apply {
+        moveTo(base.x - baseHalfW, base.y)
+        lineTo(base.x - topHalfW, headCenter.y + 4.dp.toPx() * towerScale)
+        lineTo(base.x + topHalfW, headCenter.y + 4.dp.toPx() * towerScale)
+        lineTo(base.x + baseHalfW, base.y)
+        close()
+    }
+    drawPath(path = mastOutline, color = ScoreboardSlate.copy(alpha = 0.42f))
+
+    // Left & right main steel mast chords
     drawLine(
         color = ScoreboardSlate,
-        start = base,
-        end = Offset(base.x, poleTopY),
-        strokeWidth = 4.dp.toPx(),
+        start = Offset(base.x - baseHalfW, base.y),
+        end = Offset(base.x - topHalfW, headCenter.y + 4.dp.toPx() * towerScale),
+        strokeWidth = (2.4.dp * towerScale).toPx(),
         cap = StrokeCap.Round
     )
-    // Light panel
-    val panelW = (w * 0.085f).coerceIn(26.dp.toPx(), 48.dp.toPx())
-    val panelH = 16.dp.toPx()
+    drawLine(
+        color = ScoreboardSlate,
+        start = Offset(base.x + baseHalfW, base.y),
+        end = Offset(base.x + topHalfW, headCenter.y + 4.dp.toPx() * towerScale),
+        strokeWidth = (2.4.dp * towerScale).toPx(),
+        cap = StrokeCap.Round
+    )
 
-    // Warm radiant halo around floodlight head when night lights are ON
-    if (lightOnFactor > 0.04f) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    FloodlightGlow.copy(alpha = 0.65f * lightOnFactor),
-                    BoundaryGold.copy(alpha = 0.25f * lightOnFactor),
-                    Color.Transparent
-                ),
-                center = Offset(base.x, poleTopY),
-                radius = panelW * 1.45f
-            ),
-            radius = panelW * 1.45f,
-            center = Offset(base.x, poleTopY)
+    // Lattice truss X-bracing bays
+    val bays = 5
+    for (b in 0 until bays) {
+        val t0 = b.toFloat() / bays
+        val t1 = (b + 1).toFloat() / bays
+        val y0 = base.y - mastH * t0
+        val y1 = base.y - mastH * t1
+        val hw0 = baseHalfW + (topHalfW - baseHalfW) * t0
+        val hw1 = baseHalfW + (topHalfW - baseHalfW) * t1
+        drawLine(
+            color = ScoreboardSlate.copy(alpha = 0.85f),
+            start = Offset(base.x - hw0, y0),
+            end = Offset(base.x + hw1, y1),
+            strokeWidth = (1.1.dp * towerScale).toPx()
+        )
+        drawLine(
+            color = ScoreboardSlate.copy(alpha = 0.85f),
+            start = Offset(base.x + hw0, y0),
+            end = Offset(base.x - hw1, y1),
+            strokeWidth = (1.1.dp * towerScale).toPx()
+        )
+        drawLine(
+            color = Color(0xFF9FB2C4).copy(alpha = 0.70f),
+            start = Offset(base.x - hw1, y1),
+            end = Offset(base.x + hw1, y1),
+            strokeWidth = (1.0.dp * towerScale).toPx()
         )
     }
 
-    drawRoundRect(
-        color = ScoreboardSlate,
-        topLeft = Offset(base.x - panelW / 2f, poleTopY - panelH / 2f),
-        size = Size(panelW, panelH),
-        cornerRadius = CornerRadius(4.dp.toPx())
-    )
-    drawRoundRect(
-        color = InkBlack,
-        topLeft = Offset(base.x - panelW / 2f, poleTopY - panelH / 2f),
-        size = Size(panelW, panelH),
-        cornerRadius = CornerRadius(4.dp.toPx()),
-        style = Stroke(width = 1.6.dp.toPx())
+    // Neck service catwalk platform under the floodlight bank
+    val collarW = topHalfW * 2.8f
+    drawLine(
+        color = Color(0xFFCAD7E3),
+        start = Offset(headCenter.x - collarW, headCenter.y + 8.dp.toPx() * towerScale),
+        end = Offset(headCenter.x + collarW, headCenter.y + 8.dp.toPx() * towerScale),
+        strokeWidth = (2.2.dp * towerScale).toPx(),
+        cap = StrokeCap.Round
     )
 
-    // Floodlight bulbs always ON (bright FloodlightGlow + white core)
-    for (col in -1..1) {
-        for (row in -1..1 step 2) {
-            val bulbCenter = Offset(base.x + col * (panelW * 0.28f), poleTopY + row * 3.dp.toPx())
-            drawCircle(
-                color = FloodlightGlow,
-                radius = 2.6.dp.toPx(),
-                center = bulbCenter
-            )
-            drawCircle(
-                color = ChalkWhite.copy(alpha = 0.92f),
-                radius = 1.2.dp.toPx(),
-                center = bulbCenter
-            )
+    // 2. International Stadium Floodlight Reflector Bank (5700K Pure Cool-White LED array, ON Day & Night)
+    // Crisp pure cool-white stadium LED corona (brightly ON during both day & night, no yellow/gold tint)
+    val coreAlpha = 0.68f + lightOnFactor * 0.26f
+    val glowAlpha = 0.52f + lightOnFactor * 0.34f
+    val glowRadius = bankW * 0.86f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colorStops = arrayOf(
+                0.0f to Color.White.copy(alpha = coreAlpha),
+                0.35f to Color(0xFFEAF5FF).copy(alpha = glowAlpha * 0.72f),
+                0.72f to Color(0xFFC8E6FF).copy(alpha = glowAlpha * 0.28f),
+                1.0f to Color.Transparent
+            ),
+            center = headCenter,
+            radius = glowRadius
+        ),
+        radius = glowRadius,
+        center = headCenter
+    )
+
+    rotate(degrees = tiltDeg, pivot = headCenter) {
+        // Outer metallic stadium light housing frame
+        val hoodTop = headCenter.y - bankH / 2f
+        val hoodLeft = headCenter.x - bankW / 2f
+        drawRoundRect(
+            color = ScoreboardSlate,
+            topLeft = Offset(hoodLeft, hoodTop),
+            size = Size(bankW, bankH),
+            cornerRadius = CornerRadius(4.dp.toPx() * towerScale)
+        )
+        // Bright metallic LED reflector bezel with cool-white inner bounce light
+        val bezelPad = 1.6.dp.toPx() * towerScale
+        drawRoundRect(
+            color = Color(0xFF334759),
+            topLeft = Offset(hoodLeft + bezelPad, hoodTop + bezelPad),
+            size = Size(bankW - bezelPad * 2f, bankH - bezelPad * 2f),
+            cornerRadius = CornerRadius(2.5.dp.toPx() * towerScale)
+        )
+        drawRoundRect(
+            color = Color(0xFFEAF5FF).copy(alpha = 0.18f + lightOnFactor * 0.14f),
+            topLeft = Offset(hoodLeft + bezelPad, hoodTop + bezelPad),
+            size = Size(bankW - bezelPad * 2f, bankH - bezelPad * 2f),
+            cornerRadius = CornerRadius(2.5.dp.toPx() * towerScale)
+        )
+        // Top visor lip of the floodlight frame
+        drawLine(
+            color = Color(0xFFEAF5FF),
+            start = Offset(hoodLeft - 1.dp.toPx(), hoodTop),
+            end = Offset(hoodLeft + bankW + 1.dp.toPx(), hoodTop),
+            strokeWidth = (2.2.dp * towerScale).toPx(),
+            cap = StrokeCap.Round
+        )
+        drawRoundRect(
+            color = InkBlack,
+            topLeft = Offset(hoodLeft, hoodTop),
+            size = Size(bankW, bankH),
+            cornerRadius = CornerRadius(4.dp.toPx() * towerScale),
+            style = Stroke(width = (1.4.dp * towerScale).toPx())
+        )
+
+        // 3 rows x 5 columns high-intensity 5700K pure cool-white LED floodlight emitters (ON day & night)
+        val rows = 3
+        val cols = 5
+        val innerPadX = bankW * 0.14f
+        val innerPadY = bankH * 0.20f
+        val stepX = (bankW - innerPadX * 2f) / (cols - 1)
+        val stepY = (bankH - innerPadY * 2f) / (rows - 1)
+        val bulbRadius = (1.9.dp * towerScale).toPx()
+
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                val bx = hoodLeft + innerPadX + c * stepX
+                val by = hoodTop + innerPadY + r * stepY
+                val bc = Offset(bx, by)
+                drawCircle(
+                    color = Color(0xFFC8E6FF).copy(alpha = 0.88f),
+                    radius = bulbRadius * 1.38f,
+                    center = bc
+                )
+                drawCircle(
+                    color = Color(0xFFEAF5FF),
+                    radius = bulbRadius * 1.05f,
+                    center = bc
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = bulbRadius * 0.65f,
+                    center = bc
+                )
+            }
         }
     }
 }
@@ -699,6 +1032,8 @@ private fun DrawScope.drawStadiumStands(
     w: Float,
     roofY: Float,
     horizonY: Float,
+    runs: Int,
+    wickets: Int,
     cheering: Boolean,
     cheerTimer: Float,
     nightFactor: Float
@@ -810,6 +1145,73 @@ private fun DrawScope.drawStadiumStands(
         style = Stroke(width = 1.4.dp.toPx())
     )
 
+    // Giant Stadium Jumbotron / LED Replay Screen mounted cleanly on the right upper stand wing
+    val screenW = (w * 0.145f).coerceIn(44.dp.toPx(), 78.dp.toPx())
+    val screenH = (bowlH * 0.22f).coerceIn(13.dp.toPx(), 20.dp.toPx())
+    val screenLeft = w * 0.80f - screenW / 2f
+    val screenTop = roofY + roofDepth * 0.72f
+    drawRoundRect(
+        color = Color(0xFF0E1720),
+        topLeft = Offset(screenLeft, screenTop),
+        size = Size(screenW, screenH),
+        cornerRadius = CornerRadius(3.dp.toPx())
+    )
+    // Glowing stadium screen inner display bars
+    drawRoundRect(
+        color = IndiaBlueDark.copy(alpha = 0.92f),
+        topLeft = Offset(screenLeft + 2.dp.toPx(), screenTop + 2.dp.toPx()),
+        size = Size(screenW - 4.dp.toPx(), screenH - 4.dp.toPx()),
+        cornerRadius = CornerRadius(2.dp.toPx())
+    )
+    val screenAccent = if (cheering) SixerOrange else BoundaryGold
+    drawLine(
+        color = screenAccent,
+        start = Offset(screenLeft + 5.dp.toPx(), screenTop + screenH * 0.38f),
+        end = Offset(screenLeft + screenW - 5.dp.toPx(), screenTop + screenH * 0.38f),
+        strokeWidth = 2.dp.toPx(),
+        cap = StrokeCap.Round
+    )
+    val barProgress = ((runs % 50) / 50f).coerceIn(0.18f, 1f)
+    drawLine(
+        color = FourEmerald,
+        start = Offset(screenLeft + 5.dp.toPx(), screenTop + screenH * 0.68f),
+        end = Offset(screenLeft + 5.dp.toPx() + (screenW - 10.dp.toPx()) * barProgress, screenTop + screenH * 0.68f),
+        strokeWidth = 2.dp.toPx(),
+        cap = StrokeCap.Round
+    )
+    drawRoundRect(
+        color = ChalkWhite.copy(alpha = 0.75f),
+        topLeft = Offset(screenLeft, screenTop),
+        size = Size(screenW, screenH),
+        cornerRadius = CornerRadius(3.dp.toPx()),
+        style = Stroke(width = 1.2.dp.toPx())
+    )
+
+    // Broadcast Camera / Commentary Deck on left upper stand wing for international stadium symmetry
+    val camW = (w * 0.11f).coerceIn(34.dp.toPx(), 60.dp.toPx())
+    val camH = screenH * 0.85f
+    val camLeft = w * 0.20f - camW / 2f
+    val camTop = screenTop + 1.dp.toPx()
+    drawRoundRect(
+        color = ScoreboardSlate,
+        topLeft = Offset(camLeft, camTop),
+        size = Size(camW, camH),
+        cornerRadius = CornerRadius(3.dp.toPx())
+    )
+    drawRoundRect(
+        color = if (wickets > 0) WicketCrimson.copy(alpha = 0.85f) else FourEmerald.copy(alpha = 0.85f),
+        topLeft = Offset(camLeft + 3.dp.toPx(), camTop + 3.dp.toPx()),
+        size = Size(camW - 6.dp.toPx(), camH * 0.35f),
+        cornerRadius = CornerRadius(1.5.dp.toPx())
+    )
+    drawRoundRect(
+        color = InkBlack,
+        topLeft = Offset(camLeft, camTop),
+        size = Size(camW, camH),
+        cornerRadius = CornerRadius(3.dp.toPx()),
+        style = Stroke(width = 1.2.dp.toPx())
+    )
+
     // Radial concrete stadium aisles dividing left/center/right stand sections
     listOf(0.24f, 0.76f).forEach { aisleU ->
         val topX = w * aisleU
@@ -886,7 +1288,7 @@ private fun DrawScope.drawStadiumStands(
         )
 
         // Spectators sitting on this tier (skip center sightscreen zone on lower middle deck)
-        val step = (18.dp.toPx() * scale).coerceAtLeast(13.dp.toPx())
+        val step = (19.dp.toPx() * scale).coerceAtLeast(14.dp.toPx())
         var x = if (tierIdx % 2 == 0) 14.dp.toPx() else 22.dp.toPx()
         var idx = tierIdx * 37
         while (x < w - 12.dp.toPx()) {
@@ -1077,9 +1479,9 @@ private fun DrawScope.drawDoodleCrowd(
         strokeWidth = 1.4.dp.toPx()
     )
 
-    val step = 22.dp.toPx()
+    val step = 24.dp.toPx()
     val colors = listOf(SixerOrange, BoundaryGold, FourEmerald, CricketBallRed, PaperCream)
-    var x = 12.dp.toPx()
+    var x = 14.dp.toPx()
     var i = 0
     while (x < width - 12.dp.toPx()) {
         // Leave the central sightscreen clear for authentic stadium authenticity
@@ -1145,745 +1547,7 @@ private fun DrawScope.drawDoodleCrowd(
     )
 }
 
-private fun DrawScope.drawStadiumSpectator(
-    seatPos: Offset,
-    scale: Float,
-    shirtColor: Color,
-    cheering: Boolean,
-    cheerTimer: Float,
-    index: Int
-) {
-    val sx = seatPos.x
-    val sy = seatPos.y
-    val strokeW = (1.6.dp.toPx() * scale).coerceAtLeast(1.2f)
 
-    if (!cheering) {
-        // SEATED POSTURE: Sitting down on the stadium bench with bent legs & relaxed arms
-        // Bent knees extending forward off the bench edge
-        drawLine(
-            color = InkBlack,
-            start = Offset(sx - 2.dp.toPx() * scale, sy),
-            end = Offset(sx - 3.5.dp.toPx() * scale, sy + 4.5.dp.toPx() * scale),
-            strokeWidth = strokeW,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = InkBlack,
-            start = Offset(sx + 2.dp.toPx() * scale, sy),
-            end = Offset(sx + 3.5.dp.toPx() * scale, sy + 4.5.dp.toPx() * scale),
-            strokeWidth = strokeW,
-            cap = StrokeCap.Round
-        )
-        // Compact seated torso resting on bench
-        val shoulderY = sy - 7.dp.toPx() * scale
-        drawLine(
-            color = shirtColor,
-            start = Offset(sx, sy),
-            end = Offset(sx, shoulderY),
-            strokeWidth = 6.2.dp.toPx() * scale,
-            cap = StrokeCap.Round
-        )
-        // Relaxed arms resting down at sides
-        drawLine(
-            color = InkBlack,
-            start = Offset(sx - 2.5.dp.toPx() * scale, shoulderY + 1.dp.toPx() * scale),
-            end = Offset(sx - 4.2.dp.toPx() * scale, sy - 0.5.dp.toPx() * scale),
-            strokeWidth = strokeW * 0.85f,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = InkBlack,
-            start = Offset(sx + 2.5.dp.toPx() * scale, shoulderY + 1.dp.toPx() * scale),
-            end = Offset(sx + 4.2.dp.toPx() * scale, sy - 0.5.dp.toPx() * scale),
-            strokeWidth = strokeW * 0.85f,
-            cap = StrokeCap.Round
-        )
-        // Calm seated head
-        val headCenter = Offset(sx, shoulderY - 3.5.dp.toPx() * scale)
-        drawCircle(
-            color = SkinCream,
-            radius = 3.1.dp.toPx() * scale,
-            center = headCenter
-        )
-        drawCircle(
-            color = InkBlack,
-            radius = 3.1.dp.toPx() * scale,
-            center = headCenter,
-            style = Stroke(width = 1.1.dp.toPx() * scale)
-        )
-        // Hair/cap top
-        drawArc(
-            color = InkBlack,
-            startAngle = 180f,
-            sweepAngle = 180f,
-            useCenter = true,
-            topLeft = Offset(headCenter.x - 3.1.dp.toPx() * scale, headCenter.y - 3.3.dp.toPx() * scale),
-            size = Size(6.2.dp.toPx() * scale, 4.dp.toPx() * scale)
-        )
-    } else {
-        // STANDING & SHOUTING POSTURE on 4s and 6s!
-        val jumpOffset = abs(sin(cheerTimer * 18f + index * 0.85f)) * 6.5.dp.toPx() * scale
-        val feetY = sy - jumpOffset
-        val hipY = feetY - 7.dp.toPx() * scale
-        val shoulderY = hipY - 9.dp.toPx() * scale
-        val headCenter = Offset(sx, shoulderY - 3.8.dp.toPx() * scale)
-
-        // Straight standing legs lifted off the bench
-        drawLine(
-            color = InkBlack,
-            start = Offset(sx - 2.dp.toPx() * scale, hipY),
-            end = Offset(sx - 2.8.dp.toPx() * scale, feetY),
-            strokeWidth = strokeW,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = InkBlack,
-            start = Offset(sx + 2.dp.toPx() * scale, hipY),
-            end = Offset(sx + 2.8.dp.toPx() * scale, feetY),
-            strokeWidth = strokeW,
-            cap = StrokeCap.Round
-        )
-        // Upright cheering torso
-        drawLine(
-            color = shirtColor,
-            start = Offset(sx, hipY),
-            end = Offset(sx, shoulderY),
-            strokeWidth = 6.5.dp.toPx() * scale,
-            cap = StrokeCap.Round
-        )
-        // Both arms thrown high up and waving!
-        val wave = sin(cheerTimer * 26f + index * 1.15f) * 3.2.dp.toPx() * scale
-        drawLine(
-            color = InkBlack,
-            start = Offset(sx - 2.5.dp.toPx() * scale, shoulderY + 1.dp.toPx() * scale),
-            end = Offset(sx - 6.8.dp.toPx() * scale, shoulderY - 8.dp.toPx() * scale + wave),
-            strokeWidth = strokeW,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = InkBlack,
-            start = Offset(sx + 2.5.dp.toPx() * scale, shoulderY + 1.dp.toPx() * scale),
-            end = Offset(sx + 6.8.dp.toPx() * scale, shoulderY - 8.dp.toPx() * scale - wave),
-            strokeWidth = strokeW,
-            cap = StrokeCap.Round
-        )
-        // Raised head with open shouting mouth
-        drawCircle(
-            color = SkinCream,
-            radius = 3.3.dp.toPx() * scale,
-            center = headCenter
-        )
-        drawCircle(
-            color = InkBlack,
-            radius = 3.3.dp.toPx() * scale,
-            center = headCenter,
-            style = Stroke(width = 1.2.dp.toPx() * scale)
-        )
-        drawArc(
-            color = InkBlack,
-            startAngle = 180f,
-            sweepAngle = 180f,
-            useCenter = true,
-            topLeft = Offset(headCenter.x - 3.3.dp.toPx() * scale, headCenter.y - 3.5.dp.toPx() * scale),
-            size = Size(6.6.dp.toPx() * scale, 4.dp.toPx() * scale)
-        )
-        // Open shouting mouth
-        drawCircle(
-            color = WicketCrimson,
-            radius = 1.15.dp.toPx() * scale,
-            center = Offset(headCenter.x, headCenter.y + 1.2.dp.toPx() * scale)
-        )
-        // Comic shout rays radiating above cheering spectators
-        if (index % 2 == 0) {
-            val rayColor = if (index % 4 == 0) BoundaryGold else ChalkWhite
-            val rayBaseY = headCenter.y - 5.dp.toPx() * scale
-            drawLine(
-                color = rayColor,
-                start = Offset(sx - 2.dp.toPx() * scale, rayBaseY),
-                end = Offset(sx - 4.5.dp.toPx() * scale, rayBaseY - 4.dp.toPx() * scale),
-                strokeWidth = 1.3.dp.toPx() * scale,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = rayColor,
-                start = Offset(sx, rayBaseY - 0.5.dp.toPx() * scale),
-                end = Offset(sx, rayBaseY - 5.dp.toPx() * scale),
-                strokeWidth = 1.3.dp.toPx() * scale,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = rayColor,
-                start = Offset(sx + 2.dp.toPx() * scale, rayBaseY),
-                end = Offset(sx + 4.5.dp.toPx() * scale, rayBaseY - 4.dp.toPx() * scale),
-                strokeWidth = 1.3.dp.toPx() * scale,
-                cap = StrokeCap.Round
-            )
-        }
-    }
-}
-
-private fun DrawScope.drawDoodleFielder(
-    baseCenter: Offset,
-    scale: Float,
-    isChasing: Boolean,
-    isCelebrating: Boolean,
-    animSeed: Float
-) {
-    // Team Australia Fielder Kit: Canary Gold Jersey + Baggy Green Trousers & Cap
-    val cx = baseCenter.x
-    val hop = if (isChasing || isCelebrating) abs(sin(animSeed * PI.toFloat() * 5f)) * 5.dp.toPx() * scale else 0f
-    val cy = baseCenter.y - hop
-    val strokeW = 2.4.dp.toPx() * scale
-
-    drawOval(
-        color = InkBlack.copy(alpha = 0.20f),
-        topLeft = Offset(cx - 8.dp.toPx() * scale, baseCenter.y - 2.dp.toPx() * scale),
-        size = Size(16.dp.toPx() * scale, 5.dp.toPx() * scale)
-    )
-
-    val stride = if (isChasing) sin(animSeed * PI.toFloat() * 6f) * 7.dp.toPx() * scale else 3.5.dp.toPx() * scale
-    // Australia Green Trousers
-    drawLine(AustraliaGreen, Offset(cx, cy - 11.dp.toPx() * scale), Offset(cx - stride, cy), strokeW * 1.35f, StrokeCap.Round)
-    drawLine(InkBlack, Offset(cx, cy - 11.dp.toPx() * scale), Offset(cx - stride, cy), strokeW * 0.55f, StrokeCap.Round)
-    drawLine(AustraliaGreen, Offset(cx, cy - 11.dp.toPx() * scale), Offset(cx + stride, cy), strokeW * 1.35f, StrokeCap.Round)
-    drawLine(InkBlack, Offset(cx, cy - 11.dp.toPx() * scale), Offset(cx + stride, cy), strokeW * 0.55f, StrokeCap.Round)
-
-    // Australia Canary Yellow/Gold Jersey with Dark Green Collar & Trim
-    drawLine(
-        color = AustraliaGold,
-        start = Offset(cx, cy - 11.dp.toPx() * scale),
-        end = Offset(cx, cy - 24.dp.toPx() * scale),
-        strokeWidth = 8.dp.toPx() * scale,
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = AustraliaGreen,
-        start = Offset(cx - 3.dp.toPx() * scale, cy - 22.dp.toPx() * scale),
-        end = Offset(cx + 3.dp.toPx() * scale, cy - 22.dp.toPx() * scale),
-        strokeWidth = 2.2.dp.toPx() * scale,
-        cap = StrokeCap.Round
-    )
-
-    val armRaise = if (isCelebrating) -11.dp.toPx() * scale else if (isChasing) -4.dp.toPx() * scale else 4.dp.toPx() * scale
-    drawLine(
-        color = InkBlack,
-        start = Offset(cx - 3.dp.toPx() * scale, cy - 22.dp.toPx() * scale),
-        end = Offset(cx - 9.dp.toPx() * scale, cy - 22.dp.toPx() * scale + armRaise),
-        strokeWidth = strokeW,
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = InkBlack,
-        start = Offset(cx + 3.dp.toPx() * scale, cy - 22.dp.toPx() * scale),
-        end = Offset(cx + 9.dp.toPx() * scale, cy - 22.dp.toPx() * scale + armRaise),
-        strokeWidth = strokeW,
-        cap = StrokeCap.Round
-    )
-
-    val headCenter = Offset(cx, cy - 30.dp.toPx() * scale)
-    drawCircle(SkinCream, 5.2.dp.toPx() * scale, headCenter)
-    drawCircle(InkBlack, 5.2.dp.toPx() * scale, headCenter, style = Stroke(width = 1.6.dp.toPx() * scale))
-    // Australian Baggy Green Cap with Gold trim
-    drawArc(
-        color = AustraliaGreen,
-        startAngle = 180f,
-        sweepAngle = 180f,
-        useCenter = true,
-        topLeft = Offset(headCenter.x - 5.6.dp.toPx() * scale, headCenter.y - 5.6.dp.toPx() * scale),
-        size = Size(11.2.dp.toPx() * scale, 6.2.dp.toPx() * scale)
-    )
-    drawLine(
-        color = AustraliaGold,
-        start = Offset(headCenter.x - 5.dp.toPx() * scale, headCenter.y - 2.4.dp.toPx() * scale),
-        end = Offset(headCenter.x + 5.dp.toPx() * scale, headCenter.y - 2.4.dp.toPx() * scale),
-        strokeWidth = 1.2.dp.toPx() * scale,
-        cap = StrokeCap.Round
-    )
-}
-
-private fun DrawScope.drawRunningBatsman(
-    baseCenter: Offset,
-    scale: Float,
-    stridePhase: Float,
-    isRunning: Boolean
-) {
-    // Team India Running Batsman Kit: Royal India Blue Jersey, Saffron & Tricolor Trim, Blue Helmet & White Pads
-    val bx = baseCenter.x
-    val hop = if (isRunning) abs(sin(stridePhase * PI.toFloat())) * 6.dp.toPx() * scale else 0f
-    val by = baseCenter.y - hop
-    val strokeW = 2.8.dp.toPx() * scale
-
-    drawOval(
-        color = InkBlack.copy(alpha = 0.22f),
-        topLeft = Offset(bx - 10.dp.toPx() * scale, baseCenter.y - 2.dp.toPx() * scale),
-        size = Size(20.dp.toPx() * scale, 6.dp.toPx() * scale)
-    )
-
-    val stride = if (isRunning) sin(stridePhase * PI.toFloat()) * 10.dp.toPx() * scale else 4.dp.toPx() * scale
-    // White pads over India Blue trousers
-    drawLine(ChalkWhite, Offset(bx - 2.dp.toPx() * scale, by - 16.dp.toPx() * scale), Offset(bx - stride, by), strokeW * 1.45f, StrokeCap.Round)
-    drawLine(IndiaBlueDark, Offset(bx - 2.dp.toPx() * scale, by - 16.dp.toPx() * scale), Offset(bx - stride, by), strokeW * 0.65f, StrokeCap.Round)
-    drawLine(ChalkWhite, Offset(bx + 2.dp.toPx() * scale, by - 16.dp.toPx() * scale), Offset(bx + stride, by), strokeW * 1.45f, StrokeCap.Round)
-    drawLine(IndiaBlueDark, Offset(bx + 2.dp.toPx() * scale, by - 16.dp.toPx() * scale), Offset(bx + stride, by), strokeW * 0.65f, StrokeCap.Round)
-
-    // India Blue Jersey
-    drawRoundRect(
-        color = IndiaBlue,
-        topLeft = Offset(bx - 9.dp.toPx() * scale, by - 40.dp.toPx() * scale),
-        size = Size(18.dp.toPx() * scale, 24.dp.toPx() * scale),
-        cornerRadius = CornerRadius(6.dp.toPx() * scale)
-    )
-    // Saffron shoulder trim + tricolor chest stripe
-    drawLine(
-        color = IndiaSaffron,
-        start = Offset(bx - 7.dp.toPx() * scale, by - 37.dp.toPx() * scale),
-        end = Offset(bx + 7.dp.toPx() * scale, by - 37.dp.toPx() * scale),
-        strokeWidth = 2.6.dp.toPx() * scale,
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = IndiaGreen,
-        start = Offset(bx - 6.dp.toPx() * scale, by - 27.dp.toPx() * scale),
-        end = Offset(bx + 6.dp.toPx() * scale, by - 27.dp.toPx() * scale),
-        strokeWidth = 1.8.dp.toPx() * scale,
-        cap = StrokeCap.Round
-    )
-    drawRoundRect(
-        color = InkBlack,
-        topLeft = Offset(bx - 9.dp.toPx() * scale, by - 40.dp.toPx() * scale),
-        size = Size(18.dp.toPx() * scale, 24.dp.toPx() * scale),
-        cornerRadius = CornerRadius(6.dp.toPx() * scale),
-        style = Stroke(width = 2.dp.toPx() * scale)
-    )
-
-    val headCenter = Offset(bx, by - 49.dp.toPx() * scale)
-    drawCircle(SkinCream, 8.dp.toPx() * scale, headCenter)
-    drawCircle(InkBlack, 8.dp.toPx() * scale, headCenter, style = Stroke(width = 1.8.dp.toPx() * scale))
-    // Team India Blue Helmet with Saffron Crest
-    drawArc(
-        color = IndiaBlue,
-        startAngle = 175f,
-        sweepAngle = 190f,
-        useCenter = true,
-        topLeft = Offset(headCenter.x - 8.5.dp.toPx() * scale, headCenter.y - 8.5.dp.toPx() * scale),
-        size = Size(17.dp.toPx() * scale, 13.dp.toPx() * scale)
-    )
-    drawLine(
-        color = IndiaSaffron,
-        start = Offset(headCenter.x - 2.dp.toPx() * scale, headCenter.y - 7.5.dp.toPx() * scale),
-        end = Offset(headCenter.x + 2.dp.toPx() * scale, headCenter.y - 7.5.dp.toPx() * scale),
-        strokeWidth = 1.8.dp.toPx() * scale,
-        cap = StrokeCap.Round
-    )
-
-    val batAngle = if (isRunning) -35f else 15f
-    val pivot = Offset(bx + 6.dp.toPx() * scale, by - 28.dp.toPx() * scale)
-    rotate(degrees = batAngle, pivot = pivot) {
-        drawRoundRect(
-            color = WillowWood,
-            topLeft = Offset(pivot.x, pivot.y),
-            size = Size(7.dp.toPx() * scale, 26.dp.toPx() * scale),
-            cornerRadius = CornerRadius(3.dp.toPx() * scale)
-        )
-        drawRoundRect(
-            color = InkBlack,
-            topLeft = Offset(pivot.x, pivot.y),
-            size = Size(7.dp.toPx() * scale, 26.dp.toPx() * scale),
-            cornerRadius = CornerRadius(3.dp.toPx() * scale),
-            style = Stroke(width = 1.5.dp.toPx() * scale)
-        )
-    }
-}
-
-private fun DrawScope.drawCricketBall(center: Offset, radius: Float, rotationDeg: Float) {
-    drawCircle(
-        color = CricketBallRed,
-        radius = radius,
-        center = center
-    )
-    drawCircle(
-        color = CricketBallHighlight,
-        radius = radius * 0.34f,
-        center = Offset(center.x - radius * 0.28f, center.y - radius * 0.28f)
-    )
-    rotate(degrees = rotationDeg, pivot = center) {
-        drawLine(
-            color = ChalkWhite,
-            start = Offset(center.x - radius * 0.72f, center.y),
-            end = Offset(center.x + radius * 0.72f, center.y),
-            strokeWidth = (radius * 0.18f).coerceAtLeast(1.5f),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f), 0f),
-            cap = StrokeCap.Round
-        )
-    }
-    drawCircle(
-        color = InkBlack,
-        radius = radius,
-        center = center,
-        style = Stroke(width = (radius * 0.16f).coerceAtLeast(1.5f))
-    )
-}
-
-private fun DrawScope.drawStumps(
-    center: Offset,
-    scale: Float,
-    shatterProgress: Float
-) {
-    val stumpSpacing = 12.dp.toPx() * scale
-    val stumpHeight = 46.dp.toPx() * scale
-    val stumpWidth = 4.5.dp.toPx() * scale
-
-    val progress = shatterProgress.coerceIn(0f, 1f)
-
-    // Arcade Comic Impact Burst behind the stumps when knocked over
-    if (progress in 0.01f..0.55f) {
-        val burstAlpha = (1f - (progress / 0.55f)).coerceIn(0f, 1f)
-        val burstRadius = (16.dp + 34.dp * progress).toPx() * scale
-        val burstCenter = Offset(center.x, center.y - stumpHeight * 0.45f)
-        for (ray in 0 until 8) {
-            val rad = (ray * 45f) * (PI.toFloat() / 180f)
-            drawLine(
-                color = if (ray % 2 == 0) BoundaryGold.copy(alpha = burstAlpha) else WicketCrimson.copy(alpha = burstAlpha),
-                start = Offset(
-                    burstCenter.x + cos(rad) * (burstRadius * 0.35f),
-                    burstCenter.y + sin(rad) * (burstRadius * 0.35f)
-                ),
-                end = Offset(
-                    burstCenter.x + cos(rad) * burstRadius,
-                    burstCenter.y + sin(rad) * burstRadius
-                ),
-                strokeWidth = 3.dp.toPx() * scale,
-                cap = StrokeCap.Round
-            )
-        }
-    }
-
-    val offsets = listOf(-stumpSpacing, 0f, stumpSpacing)
-    // Dramatic flying & cartwheeling physics for all 3 stumps
-    val shatterAngles = listOf(-265f, 385f, 305f)
-    val shatterPushX = listOf(-72.dp.toPx() * scale, 16.dp.toPx() * scale, 78.dp.toPx() * scale)
-    val shatterPeakArcY = listOf(84.dp.toPx() * scale, 114.dp.toPx() * scale, 76.dp.toPx() * scale)
-    val shatterDropY = listOf(12.dp.toPx() * scale, 6.dp.toPx() * scale, 16.dp.toPx() * scale)
-
-    offsets.forEachIndexed { idx, dx ->
-        val arcLift = sin(progress * PI.toFloat()) * shatterPeakArcY[idx]
-        val cx = center.x + dx + shatterPushX[idx] * progress
-        val cy = center.y - arcLift + shatterDropY[idx] * (progress * progress)
-        val angle = shatterAngles[idx] * progress
-
-        rotate(degrees = angle, pivot = Offset(cx, cy - stumpHeight * 0.5f)) {
-            drawRoundRect(
-                color = WillowWood,
-                topLeft = Offset(cx - stumpWidth / 2f, cy - stumpHeight),
-                size = Size(stumpWidth, stumpHeight),
-                cornerRadius = CornerRadius(2.dp.toPx() * scale)
-            )
-            drawRoundRect(
-                color = InkBlack,
-                topLeft = Offset(cx - stumpWidth / 2f, cy - stumpHeight),
-                size = Size(stumpWidth, stumpHeight),
-                cornerRadius = CornerRadius(2.dp.toPx() * scale),
-                style = Stroke(width = 1.6.dp.toPx() * scale)
-            )
-        }
-    }
-
-    // Both bails fly high into the air and spin wildly!
-    val bailArcLeft = sin(progress * PI.toFloat()) * 124.dp.toPx() * scale
-    val bailArcRight = sin(progress * PI.toFloat()) * 108.dp.toPx() * scale
-    val bailSpreadLeft = 56.dp.toPx() * scale * progress
-    val bailSpreadRight = 62.dp.toPx() * scale * progress
-    val bailBaseY = center.y - stumpHeight - 2.dp.toPx() * scale
-
-    val leftBailCenter = Offset(center.x - stumpSpacing * 0.5f - bailSpreadLeft, bailBaseY - bailArcLeft)
-    rotate(degrees = -540f * progress, pivot = leftBailCenter) {
-        drawLine(
-            color = WillowWoodDark,
-            start = Offset(leftBailCenter.x - stumpSpacing * 0.45f, leftBailCenter.y),
-            end = Offset(leftBailCenter.x + stumpSpacing * 0.45f, leftBailCenter.y),
-            strokeWidth = 3.2.dp.toPx() * scale,
-            cap = StrokeCap.Round
-        )
-    }
-
-    val rightBailCenter = Offset(center.x + stumpSpacing * 0.5f + bailSpreadRight, bailBaseY - bailArcRight)
-    rotate(degrees = 620f * progress, pivot = rightBailCenter) {
-        drawLine(
-            color = WillowWoodDark,
-            start = Offset(rightBailCenter.x - stumpSpacing * 0.45f, rightBailCenter.y),
-            end = Offset(rightBailCenter.x + stumpSpacing * 0.45f, rightBailCenter.y),
-            strokeWidth = 3.2.dp.toPx() * scale,
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-private fun DrawScope.drawDoodleBowler(
-    baseCenter: Offset,
-    runUpProgress: Float,
-    isBallInFlight: Boolean
-) {
-    // Team Australia Bowler Kit: Canary Gold Jersey + Baggy Green Trousers & Cap
-    val hop = if (!isBallInFlight) abs(sin(runUpProgress * PI.toFloat() * 4f)) * 7.dp.toPx() else 0f
-    val approachY = baseCenter.y - (1f - runUpProgress) * 18.dp.toPx() - hop
-    val cx = baseCenter.x
-    val strokeW = 2.6.dp.toPx()
-
-    val stride = if (!isBallInFlight) sin(runUpProgress * PI.toFloat() * 4f) * 8.dp.toPx() else 5.dp.toPx()
-    // Australia Green Trousers
-    drawLine(AustraliaGreen, Offset(cx, approachY - 12.dp.toPx()), Offset(cx - 5.dp.toPx() + stride, approachY), strokeW * 1.35f, StrokeCap.Round)
-    drawLine(InkBlack, Offset(cx, approachY - 12.dp.toPx()), Offset(cx - 5.dp.toPx() + stride, approachY), strokeW * 0.5f, StrokeCap.Round)
-    drawLine(AustraliaGreen, Offset(cx, approachY - 12.dp.toPx()), Offset(cx + 5.dp.toPx() - stride, approachY), strokeW * 1.35f, StrokeCap.Round)
-    drawLine(InkBlack, Offset(cx, approachY - 12.dp.toPx()), Offset(cx + 5.dp.toPx() - stride, approachY), strokeW * 0.5f, StrokeCap.Round)
-
-    // Australia Gold Jersey with Dark Green Collar Accent
-    drawLine(
-        color = AustraliaGold,
-        start = Offset(cx, approachY - 12.dp.toPx()),
-        end = Offset(cx, approachY - 26.dp.toPx()),
-        strokeWidth = 7.6.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = AustraliaGreen,
-        start = Offset(cx - 3.dp.toPx(), approachY - 24.dp.toPx()),
-        end = Offset(cx + 3.dp.toPx(), approachY - 24.dp.toPx()),
-        strokeWidth = 2.2.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-
-    val armAngle = if (!isBallInFlight) runUpProgress * 320f else 330f
-    rotate(degrees = armAngle, pivot = Offset(cx + 3.dp.toPx(), approachY - 24.dp.toPx())) {
-        drawLine(
-            color = InkBlack,
-            start = Offset(cx + 3.dp.toPx(), approachY - 24.dp.toPx()),
-            end = Offset(cx + 3.dp.toPx(), approachY - 38.dp.toPx()),
-            strokeWidth = strokeW,
-            cap = StrokeCap.Round
-        )
-    }
-
-    drawCircle(SkinCream, 5.5.dp.toPx(), Offset(cx, approachY - 32.dp.toPx()))
-    drawCircle(InkBlack, 5.5.dp.toPx(), Offset(cx, approachY - 32.dp.toPx()), style = Stroke(width = 1.8.dp.toPx()))
-    // Australian Baggy Green Cap with Gold trim
-    drawArc(
-        color = AustraliaGreen,
-        startAngle = 180f,
-        sweepAngle = 180f,
-        useCenter = true,
-        topLeft = Offset(cx - 6.dp.toPx(), approachY - 38.dp.toPx()),
-        size = Size(12.dp.toPx(), 7.dp.toPx())
-    )
-    drawLine(
-        color = AustraliaGold,
-        start = Offset(cx - 5.2.dp.toPx(), approachY - 34.4.dp.toPx()),
-        end = Offset(cx + 5.2.dp.toPx(), approachY - 34.4.dp.toPx()),
-        strokeWidth = 1.4.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-}
-
-private fun DrawScope.drawDoodleBatsman(
-    creaseCenter: Offset,
-    swingProgress: Float,
-    isSwinging: Boolean,
-    isOut: Boolean
-) {
-    // Team India Striker Kit: Royal India Blue Jersey, Saffron & Tricolor Accent, India Blue Helmet & White Batting Pads
-    val bx = creaseCenter.x
-    val by = creaseCenter.y
-    val inkW = 3.5.dp.toPx()
-
-    // India Blue trousers beneath crisp white cricket pads
-    drawRoundRect(
-        color = ChalkWhite,
-        topLeft = Offset(bx - 12.dp.toPx(), by - 36.dp.toPx()),
-        size = Size(9.dp.toPx(), 34.dp.toPx()),
-        cornerRadius = CornerRadius(4.dp.toPx())
-    )
-    drawLine(
-        color = IndiaBlueDark,
-        start = Offset(bx - 11.dp.toPx(), by - 22.dp.toPx()),
-        end = Offset(bx - 4.dp.toPx(), by - 22.dp.toPx()),
-        strokeWidth = 2.dp.toPx()
-    )
-    drawRoundRect(
-        color = InkBlack,
-        topLeft = Offset(bx - 12.dp.toPx(), by - 36.dp.toPx()),
-        size = Size(9.dp.toPx(), 34.dp.toPx()),
-        cornerRadius = CornerRadius(4.dp.toPx()),
-        style = Stroke(width = 2.dp.toPx())
-    )
-
-    drawRoundRect(
-        color = ChalkWhite,
-        topLeft = Offset(bx + 1.dp.toPx(), by - 36.dp.toPx()),
-        size = Size(9.dp.toPx(), 34.dp.toPx()),
-        cornerRadius = CornerRadius(4.dp.toPx())
-    )
-    drawLine(
-        color = IndiaBlueDark,
-        start = Offset(bx + 2.dp.toPx(), by - 22.dp.toPx()),
-        end = Offset(bx + 9.dp.toPx(), by - 22.dp.toPx()),
-        strokeWidth = 2.dp.toPx()
-    )
-    drawRoundRect(
-        color = InkBlack,
-        topLeft = Offset(bx + 1.dp.toPx(), by - 36.dp.toPx()),
-        size = Size(9.dp.toPx(), 34.dp.toPx()),
-        cornerRadius = CornerRadius(4.dp.toPx()),
-        style = Stroke(width = 2.dp.toPx())
-    )
-
-    // India Blue Jersey Torso + Saffron Shoulder Yoke + Tricolor Chest Stripe
-    drawRoundRect(
-        color = IndiaBlue,
-        topLeft = Offset(bx - 14.dp.toPx(), by - 68.dp.toPx()),
-        size = Size(26.dp.toPx(), 34.dp.toPx()),
-        cornerRadius = CornerRadius(8.dp.toPx())
-    )
-    // Saffron shoulder/collar highlight
-    drawRoundRect(
-        color = IndiaSaffron,
-        topLeft = Offset(bx - 12.dp.toPx(), by - 67.dp.toPx()),
-        size = Size(22.dp.toPx(), 7.dp.toPx()),
-        cornerRadius = CornerRadius(4.dp.toPx())
-    )
-    // Compact tricolor chest accent (Saffron / White / Green)
-    drawLine(
-        color = IndiaSaffron,
-        start = Offset(bx - 10.dp.toPx(), by - 51.dp.toPx()),
-        end = Offset(bx + 8.dp.toPx(), by - 51.dp.toPx()),
-        strokeWidth = 2.2.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = ChalkWhite,
-        start = Offset(bx - 10.dp.toPx(), by - 48.5.dp.toPx()),
-        end = Offset(bx + 8.dp.toPx(), by - 48.5.dp.toPx()),
-        strokeWidth = 2.2.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = IndiaGreen,
-        start = Offset(bx - 10.dp.toPx(), by - 46.dp.toPx()),
-        end = Offset(bx + 8.dp.toPx(), by - 46.dp.toPx()),
-        strokeWidth = 2.2.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawRoundRect(
-        color = InkBlack,
-        topLeft = Offset(bx - 14.dp.toPx(), by - 68.dp.toPx()),
-        size = Size(26.dp.toPx(), 34.dp.toPx()),
-        cornerRadius = CornerRadius(8.dp.toPx()),
-        style = Stroke(width = 2.4.dp.toPx())
-    )
-
-    val headCenter = Offset(bx - 1.dp.toPx(), by - 82.dp.toPx())
-    drawCircle(SkinCream, 12.dp.toPx(), headCenter)
-    drawCircle(InkBlack, 12.dp.toPx(), headCenter, style = Stroke(width = 2.2.dp.toPx()))
-    // Team India Blue Helmet with Saffron Crest & Visor
-    drawArc(
-        color = IndiaBlue,
-        startAngle = 175f,
-        sweepAngle = 190f,
-        useCenter = true,
-        topLeft = Offset(headCenter.x - 13.dp.toPx(), headCenter.y - 13.dp.toPx()),
-        size = Size(26.dp.toPx(), 20.dp.toPx())
-    )
-    drawLine(
-        color = IndiaSaffron,
-        start = Offset(headCenter.x - 4.dp.toPx(), headCenter.y - 11.5.dp.toPx()),
-        end = Offset(headCenter.x + 5.dp.toPx(), headCenter.y - 11.5.dp.toPx()),
-        strokeWidth = 2.4.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = IndiaBlueDark,
-        start = Offset(headCenter.x + 2.dp.toPx(), headCenter.y - 2.dp.toPx()),
-        end = Offset(headCenter.x + 15.dp.toPx(), headCenter.y),
-        strokeWidth = 2.8.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    // Helmet steel grill bars
-    drawLine(
-        color = InkBlack,
-        start = Offset(headCenter.x + 5.dp.toPx(), headCenter.y + 3.dp.toPx()),
-        end = Offset(headCenter.x + 12.dp.toPx(), headCenter.y + 3.dp.toPx()),
-        strokeWidth = 1.6.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = InkBlack,
-        start = Offset(headCenter.x + 4.dp.toPx(), headCenter.y + 6.dp.toPx()),
-        end = Offset(headCenter.x + 11.dp.toPx(), headCenter.y + 6.dp.toPx()),
-        strokeWidth = 1.6.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-
-    val batPivot = Offset(bx + 8.dp.toPx(), by - 48.dp.toPx())
-    val batAngle = when {
-        isOut -> 55f
-        isSwinging -> {
-            val ease = sin(swingProgress * PI.toFloat())
-            -45f + ease * 145f
-        }
-        else -> 22f
-    }
-
-    if (isSwinging && swingProgress in 0.15f..0.85f) {
-        drawArc(
-            color = BoundaryGold.copy(alpha = 0.55f),
-            startAngle = -55f,
-            sweepAngle = 135f,
-            useCenter = false,
-            topLeft = Offset(batPivot.x - 42.dp.toPx(), batPivot.y - 22.dp.toPx()),
-            size = Size(88.dp.toPx(), 78.dp.toPx()),
-            style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
-        )
-    }
-
-    rotate(degrees = batAngle, pivot = batPivot) {
-        drawLine(
-            color = InkBlack,
-            start = batPivot,
-            end = Offset(batPivot.x + 4.dp.toPx(), batPivot.y + 16.dp.toPx()),
-            strokeWidth = 4.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawRoundRect(
-            color = WillowWood,
-            topLeft = Offset(batPivot.x - 2.dp.toPx(), batPivot.y + 14.dp.toPx()),
-            size = Size(13.dp.toPx(), 42.dp.toPx()),
-            cornerRadius = CornerRadius(4.dp.toPx())
-        )
-        drawRoundRect(
-            color = InkBlack,
-            topLeft = Offset(batPivot.x - 2.dp.toPx(), batPivot.y + 14.dp.toPx()),
-            size = Size(13.dp.toPx(), 42.dp.toPx()),
-            cornerRadius = CornerRadius(4.dp.toPx()),
-            style = Stroke(width = 2.dp.toPx())
-        )
-    }
-
-    // India Blue batting glove at bat grip
-    drawCircle(IndiaBlue, 5.dp.toPx(), batPivot)
-    drawCircle(InkBlack, 5.dp.toPx(), batPivot, style = Stroke(width = 1.8.dp.toPx()))
-    drawLine(
-        color = IndiaBlue,
-        start = Offset(bx + 8.dp.toPx(), by - 60.dp.toPx()),
-        end = batPivot,
-        strokeWidth = inkW * 1.15f,
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = InkBlack,
-        start = Offset(bx + 8.dp.toPx(), by - 60.dp.toPx()),
-        end = batPivot,
-        strokeWidth = inkW * 0.45f,
-        cap = StrokeCap.Round
-    )
-}
 
 private fun DrawScope.drawSkyFireworkSparkles(
     particles: List<com.example.game.ConfettiParticle>,

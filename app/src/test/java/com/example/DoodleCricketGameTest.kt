@@ -3,6 +3,7 @@ package com.example
 import com.example.audio.CrowdDynamicsCalculator
 import com.example.game.BallOutcome
 import com.example.game.BowlingAlgorithm
+import com.example.game.CricketShotType
 import com.example.game.DeliveryPlan
 import com.example.game.DeliveryType
 import com.example.game.GameMode
@@ -191,5 +192,38 @@ class DoodleCricketGameTest {
         val thirdWicket = CrowdDynamicsCalculator.profileFor(totalRuns = 40, wicketsTaken = 3, isWicket = true)
         assertTrue(thirdWicket.intensity > firstWicket.intensity)
         assertTrue(thirdWicket.volumeScale > firstWicket.volumeScale)
+    }
+
+    @Test
+    fun `sweet spot yorker triggers dhoni helicopter shot and bouncer triggers pull or cut`() {
+        val evaluator = ShotEvaluator(Random(17))
+
+        val yorkerPlan = DeliveryPlan(DeliveryType.SLOWER_YORKER, 1.38f, 0f, 0f, 0.90f)
+        val helicopterSix = evaluator.evaluateSwing(ballProgress = 0.90f, plan = yorkerPlan)!!
+        assertEquals(BallOutcome.SIX, helicopterSix.outcome)
+        assertEquals(CricketShotType.HELICOPTER_SHOT, helicopterSix.shotType)
+        assertTrue(helicopterSix.hitTargetX < 0f)
+
+        val bouncerPlan = DeliveryPlan(DeliveryType.BOUNCER, 0.98f, 0f, 0f, 0.90f)
+        val pullFour = evaluator.evaluateSwing(ballProgress = 0.83f, plan = bouncerPlan)!!
+        assertEquals(CricketShotType.PULL_SHOT, pullFour.shotType)
+        assertTrue(pullFour.hitTargetX < 0f)
+
+        val cutFour = evaluator.evaluateSwing(ballProgress = 0.97f, plan = bouncerPlan)!!
+        assertEquals(CricketShotType.SQUARE_CUT, cutFour.shotType)
+        assertTrue(cutFour.hitTargetX > 0f)
+
+        val spinPlan = DeliveryPlan(DeliveryType.OFF_SPIN, 1.44f, 0f, 0f, 0.90f)
+        val sweepSix = evaluator.evaluateSwing(ballProgress = 0.87f, plan = spinPlan)!!
+        assertEquals(CricketShotType.SWEEP_SHOT, sweepSix.shotType)
+        assertTrue(sweepSix.hitTargetX < 0f)
+
+        val fastPlan = DeliveryPlan(DeliveryType.FAST_STRAIGHT, 1.02f, 0f, 0f, 0.90f)
+        val coverDriveFour = evaluator.evaluateSwing(ballProgress = 0.96f, plan = fastPlan)!!
+        assertEquals(CricketShotType.COVER_DRIVE, coverDriveFour.shotType)
+        assertTrue(coverDriveFour.hitTargetX > 0f)
+
+        val straightDriveFour = evaluator.evaluateSwing(ballProgress = 0.84f, plan = fastPlan)!!
+        assertEquals(CricketShotType.STRAIGHT_LOFTED_DRIVE, straightDriveFour.shotType)
     }
 }

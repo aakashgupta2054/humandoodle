@@ -96,6 +96,15 @@ enum class TimingFeedback(val label: String) {
     MISSED("CLEAN BOWLED!")
 }
 
+enum class CricketShotType {
+    HELICOPTER_SHOT,
+    COVER_DRIVE,
+    STRAIGHT_LOFTED_DRIVE,
+    PULL_SHOT,
+    SQUARE_CUT,
+    SWEEP_SHOT
+}
+
 enum class PlayPhase {
     READY_TO_START,
     BOWLER_RUN_UP,
@@ -116,6 +125,24 @@ data class BallRenderState(
     val sweetSpotProximity: Float = 0f // 0f..1f (1f = dead center sweet spot)
 )
 
+enum class FielderActionPose {
+    IDLE,
+    CHASING,
+    CATCHING_READY,
+    CAUGHT_BALL,
+    PICKING_UP,
+    HOLDING_BALL,
+    THROWING_TO_BOWLER
+}
+
+data class ReturnThrowState(
+    val active: Boolean = false,
+    val fromFielderId: Int = -1,
+    val progress: Float = 0f, // 0f = leaving fielder's hand, 1f = caught by bowler
+    val fromEndX: Float = 0f,
+    val fromEndZ: Float = 0.4f
+)
+
 data class HitTrajectoryState(
     val active: Boolean = false,
     val startX: Float = 0f,
@@ -125,11 +152,13 @@ data class HitTrajectoryState(
     val peakHeight: Float = 0.4f,
     val progress: Float = 0f,
     val isSix: Boolean = false,
-    val isFour: Boolean = false
+    val isFour: Boolean = false,
+    val isCaught: Boolean = false,
+    val isFielded: Boolean = false
 )
 
 /**
- * Represents a doodle fielder positioned on the outfield (screen-normalized x: 0..1, y: 0.28..0.86).
+ * Represents a cricketer fielder positioned on the outfield (screen-normalized x: 0..1, y: 0.28..0.86).
  */
 data class FielderState(
     val id: Int,
@@ -138,7 +167,10 @@ data class FielderState(
     val currentX: Float = homeX,
     val currentY: Float = homeY,
     val isChasing: Boolean = false,
-    val isCelebrating: Boolean = false
+    val isCelebrating: Boolean = false,
+    val actionPose: FielderActionPose = FielderActionPose.IDLE,
+    val hasBallInHand: Boolean = false,
+    val chaseProgress: Float = 0f
 )
 
 /**
@@ -185,10 +217,12 @@ data class MatchUiState(
     val bowlerRunUpProgress: Float = 0f,
     val batSwingProgress: Float = 0f, // 0f = ready stance, 0f..1f = swinging arc
     val isSwinging: Boolean = false,
+    val activeShotType: CricketShotType = CricketShotType.COVER_DRIVE,
     val stumpShatterProgress: Float = 0f,
     val currentDelivery: DeliveryPlan? = null,
     val ball: BallRenderState = BallRenderState(),
     val hitTrajectory: HitTrajectoryState = HitTrajectoryState(),
+    val returnThrow: ReturnThrowState = ReturnThrowState(),
     val fielders: List<FielderState> = defaultFielders(),
     val runningState: RunningBetweenWicketsState = RunningBetweenWicketsState(),
     val crowdCheerTimer: Float = 0f,

@@ -11,20 +11,21 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Info
@@ -48,9 +48,8 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VoiceOverOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -63,12 +62,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,6 +76,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -91,7 +88,6 @@ import com.example.game.PlayPhase
 import com.example.ui.theme.BoundaryGold
 import com.example.ui.theme.ChalkWhite
 import com.example.ui.theme.FourEmerald
-import com.example.ui.theme.IndiaBlue
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.InkMuted
 import com.example.ui.theme.PaperCream
@@ -101,14 +97,14 @@ import com.example.ui.theme.PitchTurfLight
 import com.example.ui.theme.ScoreboardSlate
 import com.example.ui.theme.SixerOrange
 import com.example.ui.theme.WicketCrimson
-import com.example.ui.theme.WillowWood
-import com.example.ui.theme.WillowWoodDark
 
 @Composable
 fun SwingControlBar(
     state: MatchUiState,
     onSwingClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    buttonSize: androidx.compose.ui.unit.Dp = 74.dp,
+    wrapWidth: Boolean = false
 ) {
     val inSweetSpot = state.ball.inHitZone && state.phase == PlayPhase.BALL_IN_FLIGHT
     val interactionSource = remember { MutableInteractionSource() }
@@ -133,10 +129,9 @@ fun SwingControlBar(
     )
     val swingDescription = stringResource(R.string.cd_swing_button)
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+    Box(
+        modifier = if (wrapWidth) modifier else modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
         Button(
             onClick = onSwingClick,
@@ -151,12 +146,12 @@ fun SwingControlBar(
             ),
             border = BorderStroke(3.dp, InkBlack),
             elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 6.dp,
+                defaultElevation = 8.dp,
                 pressedElevation = 2.dp
             ),
             contentPadding = PaddingValues(0.dp),
             modifier = Modifier
-                .size(76.dp)
+                .size(buttonSize)
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -182,122 +177,23 @@ fun SwingControlBar(
                         style = Stroke(width = 2.dp.toPx())
                     )
 
-                    // Cricket bat drawn cleanly inside the circle button
+                    // Same English Willow bat design held by the batsman, centered cleanly inside the circle
+                    val batUnit = s / 84f
                     rotate(degrees = batKickAngle, pivot = Offset(cx, cy)) {
-                        val outlineW = 2.dp.toPx()
-
-                        // Handle top knob
-                        drawCircle(
-                            color = ScoreboardSlate,
-                            radius = s * 0.055f,
-                            center = Offset(cx, cy - s * 0.33f)
-                        )
-                        drawCircle(
-                            color = InkBlack,
-                            radius = s * 0.055f,
-                            center = Offset(cx, cy - s * 0.33f),
-                            style = Stroke(width = outlineW * 0.85f)
-                        )
-
-                        // Handle grip
-                        val handleW = s * 0.088f
-                        val handleH = s * 0.21f
-                        val handleTop = cy - s * 0.32f
-                        drawRoundRect(
-                            color = IndiaBlue,
-                            topLeft = Offset(cx - handleW / 2f, handleTop),
-                            size = Size(handleW, handleH),
-                            cornerRadius = CornerRadius(3.dp.toPx())
-                        )
-                        drawRoundRect(
-                            color = InkBlack,
-                            topLeft = Offset(cx - handleW / 2f, handleTop),
-                            size = Size(handleW, handleH),
-                            cornerRadius = CornerRadius(3.dp.toPx()),
-                            style = Stroke(width = outlineW * 0.85f)
-                        )
-                        // Grip stripes
-                        for (stripe in 0..1) {
-                            val sy = handleTop + handleH * (0.35f + stripe * 0.32f)
-                            drawLine(
-                                color = ChalkWhite.copy(alpha = 0.85f),
-                                start = Offset(cx - handleW * 0.36f, sy),
-                                end = Offset(cx + handleW * 0.36f, sy),
-                                strokeWidth = 1.4.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                        }
-
-                        // Wooden willow blade
-                        val bladeTop = cy - s * 0.12f
-                        val bladeBottom = cy + s * 0.33f
-                        val halfShoulder = s * 0.055f
-                        val halfBelly = s * 0.125f
-
-                        val bladePath = Path().apply {
-                            moveTo(cx - halfShoulder, bladeTop)
-                            lineTo(cx + halfShoulder, bladeTop)
-                            quadraticTo(cx + halfBelly, bladeTop + s * 0.06f, cx + halfBelly, bladeTop + s * 0.16f)
-                            lineTo(cx + halfBelly * 0.94f, bladeBottom - s * 0.06f)
-                            quadraticTo(cx + halfBelly * 0.85f, bladeBottom, cx, bladeBottom)
-                            quadraticTo(cx - halfBelly * 0.85f, bladeBottom, cx - halfBelly * 0.94f, bladeBottom - s * 0.06f)
-                            lineTo(cx - halfBelly, bladeTop + s * 0.16f)
-                            quadraticTo(cx - halfBelly, bladeTop + s * 0.06f, cx - halfShoulder, bladeTop)
-                            close()
-                        }
-                        drawPath(path = bladePath, color = WillowWood)
-
-                        // Right-half bevel shading for 3D wooden bat depth
-                        val bevelPath = Path().apply {
-                            moveTo(cx, bladeTop)
-                            lineTo(cx + halfShoulder, bladeTop)
-                            quadraticTo(cx + halfBelly, bladeTop + s * 0.06f, cx + halfBelly, bladeTop + s * 0.16f)
-                            lineTo(cx + halfBelly * 0.94f, bladeBottom - s * 0.06f)
-                            quadraticTo(cx + halfBelly * 0.85f, bladeBottom, cx, bladeBottom)
-                            close()
-                        }
-                        drawPath(path = bevelPath, color = WillowWoodDark.copy(alpha = 0.45f))
-
-                        // Center spine ridge & splice V-mark
-                        drawLine(
-                            color = WillowWoodDark.copy(alpha = 0.7f),
-                            start = Offset(cx, bladeTop + s * 0.05f),
-                            end = Offset(cx, bladeBottom - s * 0.05f),
-                            strokeWidth = 1.4.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-
-                        // Crisp bat outline
-                        drawPath(
-                            path = bladePath,
-                            color = InkBlack,
-                            style = Stroke(
-                                width = outlineW,
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round
-                            )
+                        drawRealCricketBat(
+                            pivotHand = Offset(cx, cy - 28f * batUnit),
+                            batAngleDeg = 0f,
+                            u = batUnit,
+                            compact = false,
+                            widthBoost = 1.45f
                         )
                     }
                 }
             }
         }
-
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = ScoreboardSlate.copy(alpha = 0.42f)
-        ) {
-            Text(
-                text = stringResource(R.string.action_swing_hint),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
-                color = ChalkWhite,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
-            )
-        }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StartMatchOverlay(
     state: MatchUiState,
@@ -307,131 +203,160 @@ fun StartMatchOverlay(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                .widthIn(max = 380.dp)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = PaperCream.copy(alpha = 0.96f),
-            border = BorderStroke(3.dp, InkBlack),
-            shadowElevation = 10.dp
+            shape = RoundedCornerShape(28.dp),
+            color = ScoreboardSlate.copy(alpha = 0.88f),
+            border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.16f)),
+            shadowElevation = 14.dp
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Surface(
-                    onClick = onTitleClick,
-                    shape = RoundedCornerShape(50),
-                    color = PitchTurfLight,
-                    border = BorderStroke(2.dp, InkBlack),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("start_title_info_button")
+                // Clean Stadium Header Row + subtle Info button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.SportsCricket,
-                            contentDescription = null,
-                            tint = InkBlack,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.title_doodle_cricket),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = InkBlack
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = BoundaryGold.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, BoundaryGold.copy(alpha = 0.45f))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.SportsCricket,
+                                contentDescription = null,
+                                tint = BoundaryGold,
+                                modifier = Modifier
+                                    .padding(7.dp)
+                                    .size(18.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = stringResource(R.string.title_doodle_cricket).uppercase(),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = ChalkWhite
+                            )
+                            Text(
+                                text = stringResource(R.string.subtitle_pick_mode),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp
+                                ),
+                                color = ChalkWhite.copy(alpha = 0.65f)
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onTitleClick,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(38.dp)
+                            .testTag("start_title_info_button")
+                    ) {
                         Icon(
                             imageVector = Icons.Filled.Info,
                             contentDescription = stringResource(R.string.cd_app_info),
-                            tint = InkBlack,
-                            modifier = Modifier.size(17.dp)
+                            tint = ChalkWhite.copy(alpha = 0.72f),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
-                Text(
-                    text = stringResource(R.string.subtitle_pick_mode),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = InkMuted,
-                    textAlign = TextAlign.Center
-                )
-
-                // Match Mode Chips wrap smoothly on narrow or compact phones
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    GameMode.entries.forEach { mode ->
-                        val selected = state.mode == mode
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onSelectMode(mode) },
-                            label = {
-                                Text(
-                                    text = mode.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = ScoreboardSlate,
-                                selectedLabelColor = ChalkWhite,
-                                containerColor = PaperWarm,
-                                labelColor = InkBlack
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = InkBlack,
-                                selectedBorderColor = InkBlack
-                            ),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("mode_chip_${mode.name.lowercase()}")
-                        )
-                    }
-                }
-
-                // Quick Rules & Scoring Strip
+                // Sleek Segmented Mode Selector
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = PaperWarm,
-                    border = BorderStroke(1.5.dp, InkBlack.copy(alpha = 0.6f))
+                    shape = RoundedCornerShape(16.dp),
+                    color = ChalkWhite.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.10f))
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        ScoringLegendItem("6", "Sweet Spot", SixerOrange)
-                        ScoringLegendItem("4", "Great", FourEmerald)
-                        ScoringLegendItem("1-3", "Good", BoundaryGold)
-                        ScoringLegendItem("W", "Miss/Edge", WicketCrimson)
+                        GameMode.entries.forEach { mode ->
+                            val selected = state.mode == mode
+                            Surface(
+                                onClick = { onSelectMode(mode) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) BoundaryGold else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("mode_chip_${mode.name.lowercase()}")
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        ),
+                                        color = if (selected) InkBlack else ChalkWhite.copy(alpha = 0.80f),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
+                // Subtle Best Score Line for Selected Mode
+                if (state.bestScore > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.EmojiEvents,
+                            contentDescription = null,
+                            tint = BoundaryGold,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Best Score: ${state.bestScore}",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = BoundaryGold
+                        )
+                    }
+                }
+
+                // Primary Emerald Turf CTA Button
                 Button(
                     onClick = onStartMatch,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PitchTurfDeep,
-                        contentColor = ChalkWhite
+                        containerColor = PitchTurfLight,
+                        contentColor = InkBlack
                     ),
-                    border = BorderStroke(2.5.dp, InkBlack),
-                    contentPadding = PaddingValues(vertical = 13.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                    contentPadding = PaddingValues(vertical = 14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
@@ -442,10 +367,13 @@ fun StartMatchOverlay(
                         contentDescription = null,
                         modifier = Modifier.size(24.dp)
                     )
-                    Spacer(modifier = Modifier.size(8.dp))
+                    Spacer(modifier = Modifier.size(6.dp))
                     Text(
                         text = stringResource(R.string.action_play_ball),
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.8.sp
+                        )
                     )
                 }
             }
@@ -463,74 +391,145 @@ fun FounderInfoDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                .widthIn(max = 390.dp)
                 .fillMaxWidth()
                 .testTag("founder_info_dialog"),
-            shape = RoundedCornerShape(24.dp),
-            color = PaperCream,
-            border = BorderStroke(3.dp, InkBlack),
-            shadowElevation = 14.dp
+            shape = RoundedCornerShape(28.dp),
+            color = ScoreboardSlate.copy(alpha = 0.92f),
+            border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.16f)),
+            shadowElevation = 16.dp
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = IndiaBlue,
-                    border = BorderStroke(2.dp, InkBlack)
+                // Clean Stadium Header + Version Pill
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.SportsCricket,
-                            contentDescription = null,
-                            tint = ChalkWhite,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = BoundaryGold.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, BoundaryGold.copy(alpha = 0.45f))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.SportsCricket,
+                                contentDescription = null,
+                                tint = BoundaryGold,
+                                modifier = Modifier
+                                    .padding(7.dp)
+                                    .size(18.dp)
+                            )
+                        }
                         Text(
                             text = stringResource(R.string.founder_dialog_title),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.ExtraBold
+                            ),
                             color = ChalkWhite
                         )
                     }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = ChalkWhite.copy(alpha = 0.10f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Verified,
+                                contentDescription = null,
+                                tint = PitchTurfLight,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = ChalkWhite.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
                 }
 
+                // Glass Developer Profile Card
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = PaperWarm,
-                    border = BorderStroke(1.5.dp, InkBlack)
+                    shape = RoundedCornerShape(18.dp),
+                    color = ChalkWhite.copy(alpha = 0.07f),
+                    border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.10f))
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        FounderDetailRow(
-                            icon = Icons.Filled.Person,
-                            label = stringResource(R.string.founder_name_label),
-                            value = stringResource(R.string.founder_name_value)
+                        // Creator Identity Header
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = BoundaryGold,
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Person,
+                                        contentDescription = null,
+                                        tint = InkBlack,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = stringResource(R.string.founder_name_value),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = ChalkWhite
+                                )
+                                Text(
+                                    text = "${stringResource(R.string.founder_role_value)} • ${stringResource(R.string.founder_name_label)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = BoundaryGold
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(ChalkWhite.copy(alpha = 0.10f))
                         )
-                        FounderDetailRow(
-                            icon = Icons.Filled.Code,
-                            label = stringResource(R.string.founder_role_label),
-                            value = stringResource(R.string.founder_role_value)
-                        )
+
                         FounderDetailRow(
                             icon = Icons.Filled.CalendarMonth,
                             label = stringResource(R.string.founder_date_label),
                             value = stringResource(R.string.founder_date_value)
-                        )
-                        FounderDetailRow(
-                            icon = Icons.Filled.Verified,
-                            label = stringResource(R.string.app_version_label),
-                            value = "v${BuildConfig.VERSION_NAME}"
                         )
                         FounderDetailRow(
                             icon = Icons.Filled.Email,
@@ -540,21 +539,19 @@ fun FounderInfoDialog(
                     }
                 }
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = BoundaryGold.copy(alpha = 0.25f),
-                    border = BorderStroke(1.5.dp, InkBlack.copy(alpha = 0.7f))
-                ) {
-                    Text(
-                        text = stringResource(R.string.founder_contact_note),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = InkBlack,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
+                // Clean Unboxed Collaboration Note
+                Text(
+                    text = stringResource(R.string.founder_contact_note),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    ),
+                    color = ChalkWhite.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
 
+                // Sleek Action Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -562,7 +559,8 @@ fun FounderInfoDialog(
                     OutlinedButton(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, InkBlack),
+                        border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
+                        contentPadding = PaddingValues(vertical = 13.dp),
                         modifier = Modifier
                             .weight(1f)
                             .minimumInteractiveComponentSize()
@@ -570,8 +568,10 @@ fun FounderInfoDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.action_close),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = InkBlack
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = ChalkWhite
                         )
                     }
 
@@ -595,10 +595,10 @@ fun FounderInfoDialog(
                         },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PitchTurfDeep,
-                            contentColor = ChalkWhite
+                            containerColor = PitchTurfLight,
+                            contentColor = InkBlack
                         ),
-                        border = BorderStroke(2.dp, InkBlack),
+                        contentPadding = PaddingValues(vertical = 13.dp),
                         modifier = Modifier
                             .weight(1.5f)
                             .minimumInteractiveComponentSize()
@@ -612,7 +612,9 @@ fun FounderInfoDialog(
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(
                             text = stringResource(R.string.action_contact_email),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         )
                     }
                 }
@@ -820,65 +822,27 @@ private fun FounderDetailRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = BoundaryGold,
-            border = BorderStroke(1.2.dp, InkBlack)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = InkBlack,
-                modifier = Modifier
-                    .padding(6.dp)
-                    .size(16.dp)
-            )
-        }
-        Column {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = BoundaryGold.copy(alpha = 0.85f),
+            modifier = Modifier.size(18.dp)
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = InkMuted
+                color = ChalkWhite.copy(alpha = 0.58f)
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
                 ),
-                color = InkBlack
+                color = ChalkWhite
             )
         }
-    }
-}
-
-@Composable
-private fun ScoringLegendItem(
-    badge: String,
-    label: String,
-    color: androidx.compose.ui.graphics.Color
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = color,
-            border = BorderStroke(1.5.dp, InkBlack)
-        ) {
-            Text(
-                text = badge,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (color == BoundaryGold) InkBlack else ChalkWhite,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = InkBlack
-        )
     }
 }
 
@@ -890,89 +854,130 @@ fun InningsOverOverlay(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                .widthIn(max = 380.dp)
                 .fillMaxWidth()
                 .testTag("innings_over_card"),
-            shape = RoundedCornerShape(24.dp),
-            color = PaperCream.copy(alpha = 0.97f),
-            border = BorderStroke(3.dp, InkBlack),
-            shadowElevation = 12.dp
+            shape = RoundedCornerShape(28.dp),
+            color = ScoreboardSlate.copy(alpha = 0.90f),
+            border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.16f)),
+            shadowElevation = 16.dp
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.innings_over_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = WicketCrimson
-                )
+                // Header: Title + Mode Pill
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.innings_over_title),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp
+                        ),
+                        color = BoundaryGold
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = ChalkWhite.copy(alpha = 0.10f)
+                    ) {
+                        Text(
+                            text = state.mode.label.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = ChalkWhite.copy(alpha = 0.85f),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
 
                 if (state.isNewBest) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = BoundaryGold,
-                        border = BorderStroke(1.5.dp, InkBlack)
+                        color = BoundaryGold
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.EmojiEvents,
                                 contentDescription = null,
                                 tint = InkBlack,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = stringResource(R.string.new_high_score_badge),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
                                 color = InkBlack
                             )
                         }
                     }
                 }
 
-                Text(
-                    text = "${state.runs} / ${state.wickets}",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = ScoreboardSlate
-                )
-                Text(
-                    text = "in ${state.oversText} overs (${state.mode.label})",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = InkMuted
-                )
+                // Clean Unboxed Hero Score
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "${state.runs} / ${state.wickets}",
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 46.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = ChalkWhite
+                    )
+                    Text(
+                        text = "${state.oversText} Overs  •  RR ${state.runRateText}  •  Best ${state.bestScore}",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = ChalkWhite.copy(alpha = 0.72f)
+                    )
+                }
 
-                // Match Breakdown Grid
+                // Sleek Single-Row Glass Stat Strip
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = PaperWarm,
-                    border = BorderStroke(1.5.dp, InkBlack)
+                    shape = RoundedCornerShape(16.dp),
+                    color = ChalkWhite.copy(alpha = 0.07f),
+                    border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.10f))
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SummaryStat("6s", "${state.sixes}")
-                        SummaryStat("4s", "${state.fours}")
-                        SummaryStat("Dots", "${state.dots}")
-                        SummaryStat("S/R", state.strikeRateText)
+                        CleanInningsStat("6s", "${state.sixes}", SixerOrange, Modifier.weight(1f))
+                        StatDivider()
+                        CleanInningsStat("4s", "${state.fours}", FourEmerald, Modifier.weight(1f))
+                        StatDivider()
+                        CleanInningsStat("Dots", "${state.dots}", ChalkWhite.copy(alpha = 0.85f), Modifier.weight(1f))
+                        StatDivider()
+                        CleanInningsStat("S/R", state.strikeRateText, BoundaryGold, Modifier.weight(1f))
                     }
                 }
 
+                // Clean Action Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -980,7 +985,8 @@ fun InningsOverOverlay(
                     OutlinedButton(
                         onClick = onChangeMode,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, InkBlack),
+                        border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
+                        contentPadding = PaddingValues(vertical = 13.dp),
                         modifier = Modifier
                             .weight(1f)
                             .minimumInteractiveComponentSize()
@@ -988,8 +994,10 @@ fun InningsOverOverlay(
                     ) {
                         Text(
                             text = stringResource(R.string.action_change_mode),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = InkBlack
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = ChalkWhite
                         )
                     }
 
@@ -997,30 +1005,74 @@ fun InningsOverOverlay(
                         onClick = onPlayAgain,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PitchTurfDeep,
-                            contentColor = ChalkWhite
+                            containerColor = PitchTurfLight,
+                            contentColor = InkBlack
                         ),
-                        border = BorderStroke(2.dp, InkBlack),
+                        contentPadding = PaddingValues(vertical = 13.dp),
                         modifier = Modifier
-                            .weight(1.4f)
+                            .weight(1.45f)
                             .minimumInteractiveComponentSize()
                             .testTag("play_again_button")
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Refresh,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(
                             text = stringResource(R.string.action_play_again),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CleanInningsStat(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 19.sp
+            ),
+            color = ChalkWhite,
+            maxLines = 1
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp
+            ),
+            color = accent
+        )
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(26.dp)
+            .background(ChalkWhite.copy(alpha = 0.14f))
+    )
 }
 
 @Composable
@@ -1032,76 +1084,72 @@ fun GamePausedOverlay(
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
-                .widthIn(max = 400.dp)
+                .widthIn(max = 380.dp)
                 .fillMaxWidth()
                 .testTag("paused_overlay"),
-            shape = RoundedCornerShape(24.dp),
-            color = PaperCream.copy(alpha = 0.97f),
-            border = BorderStroke(3.dp, InkBlack),
-            shadowElevation = 12.dp
+            shape = RoundedCornerShape(28.dp),
+            color = ScoreboardSlate.copy(alpha = 0.90f),
+            border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.16f)),
+            shadowElevation = 16.dp
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = BoundaryGold,
-                    border = BorderStroke(2.dp, InkBlack)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Pause,
-                            contentDescription = null,
-                            tint = InkBlack,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.game_paused_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = InkBlack
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Filled.Pause,
+                        contentDescription = null,
+                        tint = BoundaryGold,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.game_paused_title),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp
+                        ),
+                        color = BoundaryGold
+                    )
                 }
 
-                Text(
-                    text = "${state.runs} / ${state.wickets}",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = ScoreboardSlate
-                )
-                Text(
-                    text = "Overs: ${state.oversText} (${state.mode.label})",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = InkMuted
-                )
-
-                Text(
-                    text = stringResource(R.string.pause_match_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkMuted,
-                    textAlign = TextAlign.Center
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "${state.runs} / ${state.wickets}",
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 42.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = ChalkWhite
+                    )
+                    Text(
+                        text = "${state.oversText} Overs  •  ${state.mode.label}",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                        color = ChalkWhite.copy(alpha = 0.72f)
+                    )
+                }
 
                 Button(
                     onClick = onResume,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PitchTurfDeep,
-                        contentColor = ChalkWhite
+                        containerColor = PitchTurfLight,
+                        contentColor = InkBlack
                     ),
-                    border = BorderStroke(2.5.dp, InkBlack),
                     contentPadding = PaddingValues(vertical = 13.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1113,10 +1161,12 @@ fun GamePausedOverlay(
                         contentDescription = null,
                         modifier = Modifier.size(22.dp)
                     )
-                    Spacer(modifier = Modifier.size(8.dp))
+                    Spacer(modifier = Modifier.size(6.dp))
                     Text(
                         text = stringResource(R.string.action_resume),
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold
+                        )
                     )
                 }
 
@@ -1127,7 +1177,7 @@ fun GamePausedOverlay(
                     OutlinedButton(
                         onClick = onChangeMode,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, InkBlack),
+                        border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
                         modifier = Modifier
                             .weight(1f)
                             .minimumInteractiveComponentSize()
@@ -1135,15 +1185,17 @@ fun GamePausedOverlay(
                     ) {
                         Text(
                             text = stringResource(R.string.action_change_mode),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = InkBlack
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = ChalkWhite
                         )
                     }
 
                     OutlinedButton(
                         onClick = onRestart,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, InkBlack),
+                        border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
                         modifier = Modifier
                             .weight(1f)
                             .minimumInteractiveComponentSize()
@@ -1152,34 +1204,20 @@ fun GamePausedOverlay(
                         Icon(
                             imageVector = Icons.Filled.Refresh,
                             contentDescription = null,
-                            tint = InkBlack,
+                            tint = ChalkWhite,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(
                             text = stringResource(R.string.cd_restart_match),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = InkBlack
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = ChalkWhite
                         )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SummaryStat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            color = InkBlack
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = InkMuted
-        )
     }
 }

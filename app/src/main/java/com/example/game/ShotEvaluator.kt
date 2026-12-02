@@ -8,11 +8,13 @@ data class ShotEvaluationResult(
     val feedback: TimingFeedback,
     val hitTargetX: Float,
     val hitTargetZ: Float,
-    val peakHeight: Float
+    val peakHeight: Float,
+    val shotType: CricketShotType = CricketShotType.COVER_DRIVE
 )
 
 /**
- * Evaluates human bat-swing timing relative to the ball's arrival at the batting crease.
+ * Evaluates human bat-swing timing relative to the ball's arrival at the batting crease
+ * and selects an authentic cricket stroke matching the delivery type and timing window.
  */
 class ShotEvaluator(
     private val random: Random = Random.Default
@@ -25,69 +27,142 @@ class ShotEvaluator(
         val delta = ballProgress - plan.idealHitProgress
         val absDelta = abs(delta)
 
-        // Swinging way too early before the ball is even halfway down the pitch results in an air-whiff
-        // (the ball keeps coming, though the player already burned their swing for this delivery)
         return when {
             absDelta <= 0.048f -> {
-                // Dead-center sweet spot -> Lofted SIX soaring over the boundary & stands!
-                val side = if (delta < 0f) -1.55f else 1.55f
+                val shotType = selectShotForOutcome(plan.type, BallOutcome.SIX, delta, absDelta)
+                val targetX = targetXForShot(shotType, spread = 0.55f, boundaryScale = 1.0f)
                 ShotEvaluationResult(
                     outcome = BallOutcome.SIX,
                     feedback = TimingFeedback.PERFECT,
-                    hitTargetX = side + (random.nextFloat() - 0.5f) * 0.8f,
-                    hitTargetZ = -0.68f,
-                    peakHeight = 1.05f
+                    hitTargetX = targetX,
+                    hitTargetZ = if (shotType == CricketShotType.HELICOPTER_SHOT || shotType == CricketShotType.STRAIGHT_LOFTED_DRIVE) -0.74f else -0.66f,
+                    peakHeight = if (shotType == CricketShotType.HELICOPTER_SHOT) 1.08f else 1.04f,
+                    shotType = shotType
                 )
             }
             absDelta <= 0.098f -> {
-                // Crisp timing -> Racing Boundary FOUR crossing past the white boundary rope!
-                val direction = if (delta < 0f) -3.15f else 3.15f
+                val shotType = selectShotForOutcome(plan.type, BallOutcome.FOUR, delta, absDelta)
+                val targetX = targetXForShot(shotType, spread = 0.45f, boundaryScale = 1.65f)
                 ShotEvaluationResult(
                     outcome = BallOutcome.FOUR,
                     feedback = TimingFeedback.GREAT,
-                    hitTargetX = direction + (random.nextFloat() - 0.5f) * 0.55f,
+                    hitTargetX = targetX,
                     hitTargetZ = -0.14f - random.nextFloat() * 0.06f,
-                    peakHeight = 0.24f
+                    peakHeight = if (shotType == CricketShotType.STRAIGHT_LOFTED_DRIVE || shotType == CricketShotType.HELICOPTER_SHOT) 0.28f else 0.22f,
+                    shotType = shotType
                 )
             }
             absDelta <= 0.148f -> {
-                // Solid placement -> 2 or 3 runs into the deep outfield gap
                 val isThree = absDelta <= 0.120f
-                val direction = if (delta < 0f) -1.75f else 1.75f
+                val outcome = if (isThree) BallOutcome.THREE else BallOutcome.TWO
+                val shotType = selectShotForOutcome(plan.type, outcome, delta, absDelta)
+                val targetX = targetXForShot(shotType, spread = 0.28f, boundaryScale = 1.05f)
                 ShotEvaluationResult(
-                    outcome = if (isThree) BallOutcome.THREE else BallOutcome.TWO,
+                    outcome = outcome,
                     feedback = TimingFeedback.GOOD,
-                    hitTargetX = direction + (random.nextFloat() - 0.5f) * 0.25f,
+                    hitTargetX = targetX,
                     hitTargetZ = if (isThree) 0.20f else 0.34f,
-                    peakHeight = 0.22f
+                    peakHeight = 0.22f,
+                    shotType = shotType
                 )
             }
             absDelta <= 0.195f -> {
-                // Slight mistime -> 1 run nudge past inner ring
-                val direction = if (delta < 0f) -1.25f else 1.25f
+                val shotType = selectShotForOutcome(plan.type, BallOutcome.ONE, delta, absDelta)
+                val targetX = targetXForShot(shotType, spread = 0.18f, boundaryScale = 0.78f)
                 ShotEvaluationResult(
                     outcome = BallOutcome.ONE,
                     feedback = if (delta < 0f) TimingFeedback.TOO_EARLY else TimingFeedback.TOO_LATE,
-                    hitTargetX = direction,
+                    hitTargetX = targetX,
                     hitTargetZ = 0.56f,
-                    peakHeight = 0.14f
+                    peakHeight = 0.14f,
+                    shotType = shotType
                 )
             }
             absDelta <= 0.228f -> {
-                // Top edge / mistimed spooned catch straight toward a fielder!
+                val shotType = selectShotForOutcome(plan.type, BallOutcome.CAUGHT, delta, absDelta)
+                val targetX = targetXForShot(shotType, spread = 0.15f, boundaryScale = 0.92f)
                 ShotEvaluationResult(
                     outcome = BallOutcome.CAUGHT,
                     feedback = if (delta < 0f) TimingFeedback.TOO_EARLY else TimingFeedback.TOO_LATE,
-                    hitTargetX = if (delta < 0f) -1.45f else 1.45f,
+                    hitTargetX = targetX,
                     hitTargetZ = 0.48f,
-                    peakHeight = 0.46f
+                    peakHeight = 0.46f,
+                    shotType = shotType
                 )
             }
-            else -> {
-                // Complete whiff: caller lets the ball continue to the stumps!
-                null
+            else -> null
+        }
+    }
+
+    fun selectShadowShotForDelivery(plan: DeliveryPlan?, swingIndex: Int): CricketShotType {
+        if (plan == null) {
+            val entries = CricketShotType.entries
+            return entries[swingIndex % entries.size]
+        }
+        return when (plan.type) {
+            DeliveryType.SLOWER_YORKER -> CricketShotType.HELICOPTER_SHOT
+            DeliveryType.BOUNCER -> if (swingIndex % 2 == 0) CricketShotType.PULL_SHOT else CricketShotType.SQUARE_CUT
+            DeliveryType.OFF_SPIN -> if (swingIndex % 2 == 0) CricketShotType.SWEEP_SHOT else CricketShotType.COVER_DRIVE
+            DeliveryType.IN_SWINGER -> if (swingIndex % 2 == 0) CricketShotType.HELICOPTER_SHOT else CricketShotType.STRAIGHT_LOFTED_DRIVE
+            DeliveryType.FAST_STRAIGHT -> when (swingIndex % 3) {
+                0 -> CricketShotType.COVER_DRIVE
+                1 -> CricketShotType.STRAIGHT_LOFTED_DRIVE
+                else -> CricketShotType.HELICOPTER_SHOT
             }
         }
+    }
+
+    private fun selectShotForOutcome(
+        deliveryType: DeliveryType,
+        outcome: BallOutcome,
+        delta: Float,
+        absDelta: Float
+    ): CricketShotType {
+        val isEarly = delta < 0f
+        return when (outcome) {
+            BallOutcome.SIX -> when (deliveryType) {
+                DeliveryType.SLOWER_YORKER -> CricketShotType.HELICOPTER_SHOT
+                DeliveryType.BOUNCER -> CricketShotType.PULL_SHOT
+                DeliveryType.IN_SWINGER -> if (delta <= 0.012f) CricketShotType.HELICOPTER_SHOT else CricketShotType.STRAIGHT_LOFTED_DRIVE
+                DeliveryType.OFF_SPIN -> if (isEarly) CricketShotType.SWEEP_SHOT else CricketShotType.STRAIGHT_LOFTED_DRIVE
+                DeliveryType.FAST_STRAIGHT -> when {
+                    absDelta <= 0.018f -> CricketShotType.HELICOPTER_SHOT
+                    isEarly -> CricketShotType.STRAIGHT_LOFTED_DRIVE
+                    else -> CricketShotType.COVER_DRIVE
+                }
+            }
+            BallOutcome.FOUR -> when (deliveryType) {
+                DeliveryType.SLOWER_YORKER -> if (delta <= 0.01f) CricketShotType.HELICOPTER_SHOT else CricketShotType.COVER_DRIVE
+                DeliveryType.BOUNCER -> if (isEarly) CricketShotType.PULL_SHOT else CricketShotType.SQUARE_CUT
+                DeliveryType.OFF_SPIN -> if (isEarly) CricketShotType.SWEEP_SHOT else CricketShotType.COVER_DRIVE
+                DeliveryType.IN_SWINGER -> if (isEarly) CricketShotType.STRAIGHT_LOFTED_DRIVE else CricketShotType.COVER_DRIVE
+                DeliveryType.FAST_STRAIGHT -> if (isEarly) CricketShotType.STRAIGHT_LOFTED_DRIVE else CricketShotType.COVER_DRIVE
+            }
+            else -> when (deliveryType) {
+                DeliveryType.BOUNCER -> if (isEarly) CricketShotType.PULL_SHOT else CricketShotType.SQUARE_CUT
+                DeliveryType.OFF_SPIN -> if (isEarly) CricketShotType.SWEEP_SHOT else CricketShotType.SQUARE_CUT
+                DeliveryType.SLOWER_YORKER -> if (isEarly) CricketShotType.HELICOPTER_SHOT else CricketShotType.COVER_DRIVE
+                DeliveryType.IN_SWINGER -> if (isEarly) CricketShotType.STRAIGHT_LOFTED_DRIVE else CricketShotType.COVER_DRIVE
+                DeliveryType.FAST_STRAIGHT -> if (isEarly) CricketShotType.STRAIGHT_LOFTED_DRIVE else CricketShotType.COVER_DRIVE
+            }
+        }
+    }
+
+    private fun targetXForShot(
+        shotType: CricketShotType,
+        spread: Float,
+        boundaryScale: Float
+    ): Float {
+        // Camera is behind keeper: left (-x) is leg-side, right (+x) is off-side, center (~0) is straight.
+        val baseX = when (shotType) {
+            CricketShotType.HELICOPTER_SHOT -> -1.15f
+            CricketShotType.PULL_SHOT -> -1.95f
+            CricketShotType.SWEEP_SHOT -> -1.85f
+            CricketShotType.STRAIGHT_LOFTED_DRIVE -> -0.25f
+            CricketShotType.COVER_DRIVE -> 1.75f
+            CricketShotType.SQUARE_CUT -> 2.05f
+        }
+        return baseX * boundaryScale + (random.nextFloat() - 0.5f) * spread
     }
 
     /**
@@ -102,7 +177,8 @@ class ShotEvaluator(
                 feedback = TimingFeedback.MISSED,
                 hitTargetX = ballLateralX,
                 hitTargetZ = 1.05f,
-                peakHeight = 0.1f
+                peakHeight = 0.1f,
+                shotType = CricketShotType.COVER_DRIVE
             )
         } else {
             ShotEvaluationResult(
@@ -110,7 +186,8 @@ class ShotEvaluator(
                 feedback = TimingFeedback.NONE,
                 hitTargetX = ballLateralX,
                 hitTargetZ = 1.10f,
-                peakHeight = 0.1f
+                peakHeight = 0.1f,
+                shotType = CricketShotType.COVER_DRIVE
             )
         }
     }

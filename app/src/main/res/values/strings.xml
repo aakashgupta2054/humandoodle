@@ -8,7 +8,7 @@
     <string name="scoreboard_this_over">THIS OVER</string>
     <string name="action_swing_bat">TAP TO SWING!</string>
     <string name="action_swing_hint">Tap anywhere on the pitch when the ball enters the crease ring</string>
-    <string name="action_play_ball">PLAY BALL!</string>
+    <string name="action_play_ball">PLAY GAME</string>
     <string name="action_play_again">PLAY AGAIN</string>
     <string name="action_change_mode">MODES</string>
     <string name="cd_sound_on">Mute game sound</string>

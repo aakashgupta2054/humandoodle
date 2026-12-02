@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -132,17 +130,43 @@ fun DoodleCricketContent(
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize()
         ) {
-            val isWideLayout = maxWidth >= 680.dp
-            val bannerTopDp = if (isWideLayout) 18.dp else (headerBottomDp + 4.dp)
-            // Keep the callout banner (SIX, FOUR, RUNS) cleanly above the stadium roof on all phones
-            val minStadiumRoofDp = if (isWideLayout) 96.dp else (bannerTopDp + 54.dp)
+            val isShortLandscape = maxWidth > maxHeight && maxHeight < 520.dp
+            val isCompactHeight = maxHeight < 680.dp
+            val isTabletOrWide = maxWidth >= 840.dp
+            val bottomInsetDp = with(density) { WindowInsets.safeDrawing.getBottom(density).toDp() }
+
+            val batButtonSize = when {
+                isShortLandscape -> 60.dp
+                isCompactHeight -> 66.dp
+                isTabletOrWide -> 82.dp
+                else -> 74.dp
+            }
+            val showSwingButton = state.phase != PlayPhase.READY_TO_START &&
+                state.phase != PlayPhase.INNINGS_OVER &&
+                !state.isPaused
+
+            val bottomReservedDp = if (isShortLandscape) {
+                bottomInsetDp + 14.dp
+            } else {
+                bottomInsetDp + 6.dp + batButtonSize + 14.dp
+            }
+
+            val bannerTopDp = headerBottomDp + if (isShortLandscape) 2.dp else 4.dp
+            val floodlightBandDp = when {
+                isShortLandscape -> 66.dp
+                isCompactHeight -> 88.dp
+                else -> 106.dp
+            }
+            val minStadiumRoofDp = headerBottomDp + floodlightBandDp
 
             // Full-bleed Doodle Cricket Stadium background covering the entire screen edge-to-edge
             DoodlePitchCanvas(
                 state = state,
                 onPitchTap = if (state.isPaused) ({}) else onPitchTap,
+                headerBottomDp = headerBottomDp,
                 bannerTopPadding = bannerTopDp,
                 minStadiumRoofDp = minStadiumRoofDp,
+                bottomReservedDp = bottomReservedDp,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -151,17 +175,37 @@ fun DoodleCricketContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .padding(
+                        horizontal = if (isTabletOrWide) 20.dp else 10.dp,
+                        vertical = if (isShortLandscape) 4.dp else 6.dp
+                    )
             ) {
-                if (isWideLayout) {
-                    Row(
+                if (isShortLandscape) {
+                    Column(
                         modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        ScoreboardHeader(
+                            state = state,
+                            onToggleSound = { showAudioDialog = true },
+                            onPauseToggle = onPauseToggle,
+                            onAppTitleClick = { showFounderDialog = true },
+                            isCompactHeight = true,
+                            modifier = Modifier
+                                .widthIn(max = 560.dp)
+                                .onGloballyPositioned { coords ->
+                                    val bottomPx = coords.positionInRoot().y + coords.size.height
+                                    val measuredDp = with(density) { bottomPx.toDp() }
+                                    if (measuredDp > 40.dp) {
+                                        headerBottomDp = measuredDp
+                                    }
+                                }
+                        )
+
                         Box(
                             modifier = Modifier
-                                .weight(1.3f)
-                                .fillMaxHeight(),
+                                .weight(1f)
+                                .fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
                             MatchOverlays(
@@ -174,31 +218,24 @@ fun DoodleCricketContent(
                                 onAppTitleClick = { showFounderDialog = true }
                             )
                         }
+                    }
 
-                        Column(
+                    if (showSwingButton) {
+                        SwingControlBar(
+                            state = state,
+                            onSwingClick = onSwingClick,
+                            buttonSize = batButtonSize,
+                            wrapWidth = true,
                             modifier = Modifier
-                                .weight(0.95f)
-                                .widthIn(max = 400.dp)
-                                .fillMaxHeight(),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            ScoreboardHeader(
-                                state = state,
-                                onToggleSound = { showAudioDialog = true },
-                                onPauseToggle = onPauseToggle,
-                                onAppTitleClick = { showFounderDialog = true }
-                            )
-                            SwingControlBar(
-                                state = state,
-                                onSwingClick = onSwingClick
-                            )
-                        }
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 14.dp, bottom = 6.dp)
+                        )
                     }
                 } else {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .widthIn(max = 600.dp)
+                            .widthIn(max = 640.dp)
                             .align(Alignment.Center),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -207,10 +244,11 @@ fun DoodleCricketContent(
                             onToggleSound = { showAudioDialog = true },
                             onPauseToggle = onPauseToggle,
                             onAppTitleClick = { showFounderDialog = true },
+                            isCompactHeight = isCompactHeight,
                             modifier = Modifier.onGloballyPositioned { coords ->
                                 val bottomPx = coords.positionInRoot().y + coords.size.height
                                 val measuredDp = with(density) { bottomPx.toDp() }
-                                if (measuredDp > 60.dp) {
+                                if (measuredDp > 40.dp) {
                                     headerBottomDp = measuredDp
                                 }
                             }
@@ -233,10 +271,14 @@ fun DoodleCricketContent(
                             )
                         }
 
-                        SwingControlBar(
-                            state = state,
-                            onSwingClick = onSwingClick
-                        )
+                        if (showSwingButton) {
+                            SwingControlBar(
+                                state = state,
+                                onSwingClick = onSwingClick,
+                                buttonSize = batButtonSize,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        }
                     }
                 }
             }
