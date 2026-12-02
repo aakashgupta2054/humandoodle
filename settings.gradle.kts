@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Doodle Cricket"
+rootProject.name = "Doodle Cricket 2"
 
 include(":app")

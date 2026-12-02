@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/doodle_cricket_icon_1796097727921"
+        android:drawable="@drawable/doodle_cricket_badge_1796234457766"
         android:gravity="center" />
 </layer-list>

@@ -1,6 +1,6 @@
 {
-  "name": "Doodle Cricket",
-  "description": "A hand-drawn Doodle Cricket arcade game with timing-based batting, an adaptive automated bowler, and a live match scoreboard.",
+  "name": "Doodle Cricket 2",
+  "description": "A hand-drawn Doodle Cricket 2 arcade game with timing-based batting, an adaptive automated bowler, and a live match scoreboard.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

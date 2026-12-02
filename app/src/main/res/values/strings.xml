@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Doodle Cricket</string>
+    <string name="app_name">Doodle Cricket 2</string>
     <string name="scoreboard_you_label">YOU</string>
     <string name="scoreboard_bot_label">BOT BOWL</string>
     <string name="scoreboard_overs_label">OVERS</string>
@@ -15,11 +15,11 @@
     <string name="cd_sound_off">Enable game sound</string>
     <string name="cd_swing_button">Swing cricket bat</string>
     <string name="cd_restart_match">Restart match</string>
-    <string name="title_doodle_cricket">Doodle Cricket</string>
+    <string name="title_doodle_cricket">Doodle Cricket 2</string>
     <string name="subtitle_pick_mode">Time your swing against the automated bowler</string>
     <string name="innings_over_title">INNINGS OVER!</string>
     <string name="new_high_score_badge">NEW HIGH SCORE!</string>
-    <string name="founder_dialog_title">About Doodle Cricket</string>
+    <string name="founder_dialog_title">About Doodle Cricket 2</string>
     <string name="founder_name_label">Founder</string>
     <string name="founder_name_value">Aakash Gupta</string>
     <string name="founder_role_label">Role</string>

@@ -579,7 +579,7 @@ fun FounderInfoDialog(
                         onClick = {
                             val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
                                 data = Uri.parse("mailto:$founderEmail")
-                                putExtra(Intent.EXTRA_SUBJECT, "App / Website Inquiry - Doodle Cricket")
+                                putExtra(Intent.EXTRA_SUBJECT, "App / Website Inquiry - Doodle Cricket 2")
                             }
                             runCatching {
                                 context.startActivity(mailIntent)
