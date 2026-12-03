@@ -194,10 +194,10 @@ fun SwingControlBar(
                     )
 
                     // Same English Willow bat design held by the batsman, centered cleanly inside the circle
-                    val batUnit = s / 84f
+                    val batUnit = s / 72f
                     rotate(degrees = batKickAngle, pivot = Offset(cx, cy)) {
                         drawRealCricketBat(
-                            pivotHand = Offset(cx, cy - 28f * batUnit),
+                            pivotHand = Offset(cx, cy - 23.25f * batUnit),
                             batAngleDeg = 0f,
                             u = batUnit,
                             compact = false,

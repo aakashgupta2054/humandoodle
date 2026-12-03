@@ -148,7 +148,9 @@ fun DoodlePitchCanvas(
 
             val nearHalfW = minOf(w * 0.27f, h * 0.25f, 155.dp.toPx()).coerceAtLeast(64.dp.toPx())
             val farHalfW = (nearHalfW * 0.34f).coerceIn(22.dp.toPx(), 54.dp.toPx())
-            val characterScale = ((playBottomY - farCreaseY) / 360.dp.toPx()).coerceIn(0.74f, 1.22f)
+            val heightScale = (playBottomY - farCreaseY) / 360.dp.toPx()
+            val widthScale = nearHalfW / 108.dp.toPx()
+            val characterScale = minOf(heightScale, widthScale * 1.08f).coerceIn(0.68f, 1.16f)
 
             fun projectPitch(lateralX: Float, z: Float): Offset {
                 val clampedZ = z.coerceIn(-0.95f, 1.25f)
@@ -633,7 +635,40 @@ fun DoodlePitchCanvas(
                 )
             }
 
-            // 8. Incoming Ball in Flight (proportioned cleanly to stumps, bat & bowler hand)
+            // 8. Animated Doodle Batsman Inside the Popping Crease (or Both Batsmen Running Between Wickets!)
+            if (state.runningState.active) {
+                val r = state.runningState
+                val strikerPos = projectPitch(-0.56f, r.strikerZ)
+                val strikerScale = ((0.48f + 0.50f * r.strikerZ) * characterScale).coerceIn(0.42f, 1.10f)
+                drawRunningBatsman(
+                    baseCenter = strikerPos,
+                    scale = strikerScale,
+                    stridePhase = r.progress * r.totalRuns * 4f,
+                    isRunning = true
+                )
+
+                val nonStrikerPos = projectPitch(0.56f, r.nonStrikerZ)
+                val nonStrikerScale = ((0.48f + 0.50f * r.nonStrikerZ) * characterScale).coerceIn(0.42f, 1.10f)
+                drawRunningBatsman(
+                    baseCenter = nonStrikerPos,
+                    scale = nonStrikerScale,
+                    stridePhase = r.progress * r.totalRuns * 4f + 0.5f,
+                    isRunning = true
+                )
+            } else {
+                val batsmanX = w * 0.5f - minOf(nearHalfW * 0.24f, 22.dp.toPx() * characterScale)
+                val batsmanY = nearCreaseY + ((stumpsY - nearCreaseY) * 0.30f).coerceIn(5.dp.toPx(), 10.dp.toPx())
+                drawDoodleBatsman(
+                    creaseCenter = Offset(batsmanX, batsmanY),
+                    swingProgress = state.batSwingProgress,
+                    isSwinging = state.isSwinging,
+                    shotType = state.activeShotType,
+                    isOut = state.phase == PlayPhase.WICKET_SHATTER,
+                    scale = characterScale
+                )
+            }
+
+            // 9. Incoming Ball in Flight (drawn above batsman so pitch delivery stays 100% readable)
             if (state.ball.isVisible) {
                 val p = state.ball.progress
                 val groundPos = projectPitch(state.ball.lateralX, p)
@@ -655,7 +690,7 @@ fun DoodlePitchCanvas(
                 )
             }
 
-            // 9. Hit Ball Flight Arc (visibly crosses boundary rope on 4, soars on 6, drops into hands on catch & stops at pickup!)
+            // 10. Hit Ball Flight Arc (visibly crosses boundary rope on 4, soars on 6, drops into hands on catch & stops at pickup!)
             if (state.hitTrajectory.active) {
                 val t = ht.progress
                 val curPos = if (ht.isCaught || ht.isFielded) {
@@ -694,7 +729,7 @@ fun DoodlePitchCanvas(
                 )
             }
 
-            // 9b. Visible Return Throw Arc from Fielder Back to Bowler
+            // 10b. Visible Return Throw Arc from Fielder Back to Bowler
             if (rt.active && rt.progress < 1f) {
                 val p = rt.progress
                 val throwSideOffset = if (clampedBallEnd.x < w * 0.5f) 6.dp.toPx() else -6.dp.toPx()
@@ -724,43 +759,12 @@ fun DoodlePitchCanvas(
                 )
             }
 
-            // 10. Near-End Stumps
+            // 11. Near-End Stumps (foreground camera plane in front of the batsman)
             drawStumps(
                 center = Offset(w * 0.5f, stumpsY),
                 scale = 0.96f * characterScale,
                 shatterProgress = state.stumpShatterProgress
             )
-
-            // 11. Animated Doodle Batsman (or Both Batsmen Running Between Wickets!)
-            if (state.runningState.active) {
-                val r = state.runningState
-                val strikerPos = projectPitch(-0.56f, r.strikerZ)
-                val strikerScale = ((0.48f + 0.50f * r.strikerZ) * characterScale).coerceIn(0.42f, 1.10f)
-                drawRunningBatsman(
-                    baseCenter = strikerPos,
-                    scale = strikerScale,
-                    stridePhase = r.progress * r.totalRuns * 4f,
-                    isRunning = true
-                )
-
-                val nonStrikerPos = projectPitch(0.56f, r.nonStrikerZ)
-                val nonStrikerScale = ((0.48f + 0.50f * r.nonStrikerZ) * characterScale).coerceIn(0.42f, 1.10f)
-                drawRunningBatsman(
-                    baseCenter = nonStrikerPos,
-                    scale = nonStrikerScale,
-                    stridePhase = r.progress * r.totalRuns * 4f + 0.5f,
-                    isRunning = true
-                )
-            } else {
-                drawDoodleBatsman(
-                    creaseCenter = Offset(w * 0.5f - nearHalfW * 0.30f, nearCreaseY + 6.dp.toPx() * characterScale),
-                    swingProgress = state.batSwingProgress,
-                    isSwinging = state.isSwinging,
-                    shotType = state.activeShotType,
-                    isOut = state.phase == PlayPhase.WICKET_SHATTER,
-                    scale = characterScale
-                )
-            }
 
             // 12. Tactile Touch-Feel Ripple Rings right under the user's finger!
             val now = if (frameNanos == 0L) System.nanoTime() else frameNanos

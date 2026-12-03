@@ -358,11 +358,11 @@ internal fun DrawScope.drawRealCricketBat(
     compact: Boolean = false,
     widthBoost: Float = 1f
 ) {
-    val handleLen = (if (compact) 9.5f else 15.0f) * u
-    val handleW = (if (compact) 2.8f else 4.2f) * u * widthBoost
-    val shoulderHalfW = (if (compact) 2.2f else 3.4f) * u * widthBoost
-    val bellyHalfW = (if (compact) 4.1f else 6.6f) * u * widthBoost
-    val bladeLen = (if (compact) 24.5f else 42.0f) * u
+    val handleLen = (if (compact) 9.5f else 13.0f) * u
+    val handleW = (if (compact) 2.8f else 3.8f) * u * widthBoost
+    val shoulderHalfW = (if (compact) 2.2f else 3.1f) * u * widthBoost
+    val bellyHalfW = (if (compact) 4.1f else 5.8f) * u * widthBoost
+    val bladeLen = (if (compact) 24.5f else 34.5f) * u
 
     val bladeTop = pivotHand.y + handleLen - 1.0f * u
     val bladeBot = bladeTop + bladeLen
@@ -1739,13 +1739,13 @@ private fun computeBatsmanPose(
     val stance = BatsmanPose(
         bodyShiftX = 0f,
         crouchY = 4f * dpPx,
-        torsoLeanDeg = 12f,
-        frontFootOffset = Offset(9f * dpPx, -4f * dpPx),
-        frontKneeOffset = Offset(11.5f * dpPx, -17.5f * dpPx),
-        backFootOffset = Offset(-11f * dpPx, 1f * dpPx),
+        torsoLeanDeg = 11f,
+        frontFootOffset = Offset(8.5f * dpPx, -4f * dpPx),
+        frontKneeOffset = Offset(11f * dpPx, -17.5f * dpPx),
+        backFootOffset = Offset(-10.5f * dpPx, 1f * dpPx),
         backKneeOffset = Offset(-4.5f * dpPx, -16f * dpPx),
-        handsOffset = Offset(8f * dpPx, -44f * dpPx),
-        batAngleDeg = -28f,
+        handsOffset = Offset(7f * dpPx, -43f * dpPx),
+        batAngleDeg = -16f,
         trailStartDeg = -55f,
         trailSweepDeg = 135f
     )
@@ -1753,8 +1753,8 @@ private fun computeBatsmanPose(
     if (isOut && !isSwinging) {
         return stance.copy(
             torsoLeanDeg = 8f,
-            handsOffset = Offset(9f * dpPx, -41f * dpPx),
-            batAngleDeg = -18f,
+            handsOffset = Offset(8f * dpPx, -40f * dpPx),
+            batAngleDeg = -12f,
             trailStartDeg = 0f,
             trailSweepDeg = 0f
         )
@@ -1768,15 +1768,15 @@ private fun computeBatsmanPose(
             p < 0.24f -> {
                 val t = smoothStep(p / 0.24f)
                 BatsmanPose(
-                    bodyShiftX = lerpFloat(0f, 5f * dpPx, t),
-                    crouchY = lerpFloat(4f * dpPx, 12f * dpPx, t),
-                    torsoLeanDeg = lerpFloat(12f, 20f, t),
-                    frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(13f * dpPx, -6f * dpPx), t),
-                    frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(16f * dpPx, -16f * dpPx), t),
-                    backFootOffset = lerpOffset(stance.backFootOffset, Offset(-12f * dpPx, 1.5f * dpPx), t),
+                    bodyShiftX = lerpFloat(0f, 4f * dpPx, t),
+                    crouchY = lerpFloat(4f * dpPx, 11f * dpPx, t),
+                    torsoLeanDeg = lerpFloat(11f, 18f, t),
+                    frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(11.5f * dpPx, -6f * dpPx), t),
+                    frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(14f * dpPx, -16f * dpPx), t),
+                    backFootOffset = lerpOffset(stance.backFootOffset, Offset(-11f * dpPx, 1.5f * dpPx), t),
                     backKneeOffset = lerpOffset(stance.backKneeOffset, Offset(-3f * dpPx, -13f * dpPx), t),
-                    handsOffset = lerpOffset(stance.handsOffset, Offset(9f * dpPx, -36f * dpPx), t),
-                    batAngleDeg = lerpFloat(-28f, -76f, t),
+                    handsOffset = lerpOffset(stance.handsOffset, Offset(8f * dpPx, -36f * dpPx), t),
+                    batAngleDeg = lerpFloat(-16f, -68f, t),
                     trailStartDeg = -60f,
                     trailSweepDeg = 175f,
                     isHelicopterSpin = true
@@ -1785,15 +1785,15 @@ private fun computeBatsmanPose(
             p < 0.46f -> {
                 val t = smoothStep((p - 0.24f) / 0.22f)
                 BatsmanPose(
-                    bodyShiftX = lerpFloat(5f * dpPx, 2f * dpPx, t),
-                    crouchY = lerpFloat(12f * dpPx, 7f * dpPx, t),
-                    torsoLeanDeg = lerpFloat(20f, -6f, t),
-                    frontFootOffset = Offset(13f * dpPx, -6f * dpPx),
-                    frontKneeOffset = lerpOffset(Offset(16f * dpPx, -16f * dpPx), Offset(12f * dpPx, -18f * dpPx), t),
-                    backFootOffset = Offset(-12f * dpPx, 1.5f * dpPx),
+                    bodyShiftX = lerpFloat(4f * dpPx, 2f * dpPx, t),
+                    crouchY = lerpFloat(11f * dpPx, 7f * dpPx, t),
+                    torsoLeanDeg = lerpFloat(18f, -6f, t),
+                    frontFootOffset = Offset(11.5f * dpPx, -6f * dpPx),
+                    frontKneeOffset = lerpOffset(Offset(14f * dpPx, -16f * dpPx), Offset(11f * dpPx, -18f * dpPx), t),
+                    backFootOffset = Offset(-11f * dpPx, 1.5f * dpPx),
                     backKneeOffset = lerpOffset(Offset(-3f * dpPx, -13f * dpPx), Offset(-6f * dpPx, -16f * dpPx), t),
-                    handsOffset = lerpOffset(Offset(9f * dpPx, -36f * dpPx), Offset(2f * dpPx, -56f * dpPx), t),
-                    batAngleDeg = lerpFloat(-76f, 148f, t),
+                    handsOffset = lerpOffset(Offset(8f * dpPx, -36f * dpPx), Offset(2f * dpPx, -54f * dpPx), t),
+                    batAngleDeg = lerpFloat(-68f, 140f, t),
                     trailStartDeg = -70f,
                     trailSweepDeg = 210f,
                     isHelicopterSpin = true
@@ -1806,12 +1806,12 @@ private fun computeBatsmanPose(
                     bodyShiftX = lerpFloat(2f * dpPx, -2f * dpPx, settle),
                     crouchY = lerpFloat(7f * dpPx, 3f * dpPx, settle),
                     torsoLeanDeg = lerpFloat(-6f, -10f, settle),
-                    frontFootOffset = Offset(13f * dpPx, -6f * dpPx),
-                    frontKneeOffset = Offset(11.5f * dpPx, -18f * dpPx),
-                    backFootOffset = Offset(-12f * dpPx, 1.5f * dpPx),
-                    backKneeOffset = Offset(-6.5f * dpPx, -16.5f * dpPx),
-                    handsOffset = lerpOffset(Offset(2f * dpPx, -56f * dpPx), Offset(-1f * dpPx, -60f * dpPx), settle),
-                    batAngleDeg = 148f + t * 395f,
+                    frontFootOffset = Offset(11.5f * dpPx, -6f * dpPx),
+                    frontKneeOffset = Offset(10.5f * dpPx, -18f * dpPx),
+                    backFootOffset = Offset(-11f * dpPx, 1.5f * dpPx),
+                    backKneeOffset = Offset(-6f * dpPx, -16.5f * dpPx),
+                    handsOffset = lerpOffset(Offset(2f * dpPx, -54f * dpPx), Offset(0f, -58f * dpPx), settle),
+                    batAngleDeg = 140f + t * 380f,
                     trailStartDeg = 0f,
                     trailSweepDeg = 320f,
                     isHelicopterSpin = true
@@ -1823,44 +1823,44 @@ private fun computeBatsmanPose(
             val lunge = sin(p * PI.toFloat()).coerceIn(0f, 1f)
             val swingT = smoothStep((p / 0.72f).coerceIn(0f, 1f))
             val batAngle = when {
-                p < 0.22f -> lerpFloat(-28f, -135f, smoothStep(p / 0.22f))
-                p < 0.65f -> lerpFloat(-135f, 132f, smoothStep((p - 0.22f) / 0.43f))
-                else -> lerpFloat(132f, 146f, smoothStep((p - 0.65f) / 0.35f))
+                p < 0.22f -> lerpFloat(-16f, -118f, smoothStep(p / 0.22f))
+                p < 0.65f -> lerpFloat(-118f, 118f, smoothStep((p - 0.22f) / 0.43f))
+                else -> lerpFloat(118f, 130f, smoothStep((p - 0.65f) / 0.35f))
             }
             BatsmanPose(
-                bodyShiftX = 11f * dpPx * lunge,
-                crouchY = 4f * dpPx + 5.5f * dpPx * lunge,
-                torsoLeanDeg = lerpFloat(12f, 19f, lunge),
-                frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(20f * dpPx, -7f * dpPx), lunge),
-                frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(21f * dpPx, -17f * dpPx), lunge),
-                backFootOffset = lerpOffset(stance.backFootOffset, Offset(-13f * dpPx, 2f * dpPx), lunge),
+                bodyShiftX = 8f * dpPx * lunge,
+                crouchY = 4f * dpPx + 5f * dpPx * lunge,
+                torsoLeanDeg = lerpFloat(11f, 17f, lunge),
+                frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(15.5f * dpPx, -6.5f * dpPx), lunge),
+                frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(16.5f * dpPx, -17f * dpPx), lunge),
+                backFootOffset = lerpOffset(stance.backFootOffset, Offset(-12f * dpPx, 2f * dpPx), lunge),
                 backKneeOffset = lerpOffset(stance.backKneeOffset, Offset(-2f * dpPx, -15f * dpPx), lunge),
-                handsOffset = lerpOffset(stance.handsOffset, Offset(13f * dpPx, -44f * dpPx), swingT),
+                handsOffset = lerpOffset(stance.handsOffset, Offset(10f * dpPx, -43f * dpPx), swingT),
                 batAngleDeg = batAngle,
-                trailStartDeg = -135f,
-                trailSweepDeg = 225f
+                trailStartDeg = -130f,
+                trailSweepDeg = 220f
             )
         }
 
         CricketShotType.STRAIGHT_LOFTED_DRIVE -> {
             val stride = sin(p * PI.toFloat()).coerceIn(0f, 1f)
             val batAngle = when {
-                p < 0.20f -> lerpFloat(-28f, -142f, smoothStep(p / 0.20f))
-                p < 0.64f -> lerpFloat(-142f, 168f, smoothStep((p - 0.20f) / 0.44f))
-                else -> lerpFloat(168f, 175f, smoothStep((p - 0.64f) / 0.36f))
+                p < 0.20f -> lerpFloat(-16f, -126f, smoothStep(p / 0.20f))
+                p < 0.64f -> lerpFloat(-126f, 156f, smoothStep((p - 0.20f) / 0.44f))
+                else -> lerpFloat(156f, 164f, smoothStep((p - 0.64f) / 0.36f))
             }
             BatsmanPose(
-                bodyShiftX = 5f * dpPx * stride,
+                bodyShiftX = 4f * dpPx * stride,
                 crouchY = 4f * dpPx + 4f * dpPx * stride,
-                torsoLeanDeg = lerpFloat(12f, 4f, stride),
-                frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(13f * dpPx, -10f * dpPx), stride),
-                frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(14f * dpPx, -20f * dpPx), stride),
+                torsoLeanDeg = lerpFloat(11f, 4f, stride),
+                frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(11.5f * dpPx, -9f * dpPx), stride),
+                frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(12.5f * dpPx, -19.5f * dpPx), stride),
                 backFootOffset = stance.backFootOffset,
                 backKneeOffset = lerpOffset(stance.backKneeOffset, Offset(-4f * dpPx, -16f * dpPx), stride),
-                handsOffset = lerpOffset(stance.handsOffset, Offset(7f * dpPx, -52f * dpPx), stride),
+                handsOffset = lerpOffset(stance.handsOffset, Offset(6.5f * dpPx, -50f * dpPx), stride),
                 batAngleDeg = batAngle,
-                trailStartDeg = -130f,
-                trailSweepDeg = 250f
+                trailStartDeg = -125f,
+                trailSweepDeg = 240f
             )
         }
 
@@ -1868,42 +1868,42 @@ private fun computeBatsmanPose(
             val pivotT = sin(p * PI.toFloat()).coerceIn(0f, 1f)
             val whipT = smoothStep(((p - 0.16f) / 0.56f).coerceIn(0f, 1f))
             val batAngle = when {
-                p < 0.18f -> lerpFloat(-28f, -96f, smoothStep(p / 0.18f))
-                else -> lerpFloat(-96f, 152f, whipT)
+                p < 0.18f -> lerpFloat(-16f, -88f, smoothStep(p / 0.18f))
+                else -> lerpFloat(-88f, 140f, whipT)
             }
             BatsmanPose(
-                bodyShiftX = -7f * dpPx * pivotT,
+                bodyShiftX = -5f * dpPx * pivotT,
                 crouchY = 4f * dpPx + 2.5f * dpPx * pivotT,
-                torsoLeanDeg = lerpFloat(12f, -15f, pivotT),
-                frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(3f * dpPx, -7f * dpPx), pivotT),
-                frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(5f * dpPx, -21f * dpPx), pivotT),
-                backFootOffset = lerpOffset(stance.backFootOffset, Offset(-14f * dpPx, 1f * dpPx), pivotT),
-                backKneeOffset = lerpOffset(stance.backKneeOffset, Offset(-9f * dpPx, -15f * dpPx), pivotT),
-                handsOffset = lerpOffset(stance.handsOffset, Offset(1f * dpPx, -57f * dpPx), pivotT),
+                torsoLeanDeg = lerpFloat(11f, -14f, pivotT),
+                frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(3.5f * dpPx, -7f * dpPx), pivotT),
+                frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(5.5f * dpPx, -20.5f * dpPx), pivotT),
+                backFootOffset = lerpOffset(stance.backFootOffset, Offset(-12.5f * dpPx, 1f * dpPx), pivotT),
+                backKneeOffset = lerpOffset(stance.backKneeOffset, Offset(-8f * dpPx, -15f * dpPx), pivotT),
+                handsOffset = lerpOffset(stance.handsOffset, Offset(2f * dpPx, -54f * dpPx), pivotT),
                 batAngleDeg = batAngle,
-                trailStartDeg = -95f,
-                trailSweepDeg = 220f
+                trailStartDeg = -90f,
+                trailSweepDeg = 215f
             )
         }
 
         CricketShotType.SQUARE_CUT -> {
             val cutT = sin(p * PI.toFloat()).coerceIn(0f, 1f)
             val batAngle = when {
-                p < 0.22f -> lerpFloat(-28f, -152f, smoothStep(p / 0.22f))
-                p < 0.62f -> lerpFloat(-152f, -64f, smoothStep((p - 0.22f) / 0.40f))
-                else -> lerpFloat(-64f, -88f, smoothStep((p - 0.62f) / 0.38f))
+                p < 0.22f -> lerpFloat(-16f, -134f, smoothStep(p / 0.22f))
+                p < 0.62f -> lerpFloat(-134f, -56f, smoothStep((p - 0.22f) / 0.40f))
+                else -> lerpFloat(-56f, -76f, smoothStep((p - 0.62f) / 0.38f))
             }
             BatsmanPose(
-                bodyShiftX = -5f * dpPx * cutT,
+                bodyShiftX = -4f * dpPx * cutT,
                 crouchY = 4f * dpPx + 3.5f * dpPx * cutT,
-                torsoLeanDeg = lerpFloat(12f, 5f, cutT),
+                torsoLeanDeg = lerpFloat(11f, 5f, cutT),
                 frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(6f * dpPx, -4f * dpPx), cutT),
                 frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(8f * dpPx, -17f * dpPx), cutT),
-                backFootOffset = lerpOffset(stance.backFootOffset, Offset(-15f * dpPx, -2f * dpPx), cutT),
-                backKneeOffset = lerpOffset(stance.backKneeOffset, Offset(-9f * dpPx, -16f * dpPx), cutT),
-                handsOffset = lerpOffset(stance.handsOffset, Offset(7f * dpPx, -55f * dpPx), cutT),
+                backFootOffset = lerpOffset(stance.backFootOffset, Offset(-13f * dpPx, -2f * dpPx), cutT),
+                backKneeOffset = lerpOffset(stance.backKneeOffset, Offset(-8f * dpPx, -16f * dpPx), cutT),
+                handsOffset = lerpOffset(stance.handsOffset, Offset(6f * dpPx, -52f * dpPx), cutT),
                 batAngleDeg = batAngle,
-                trailStartDeg = -155f,
+                trailStartDeg = -145f,
                 trailSweepDeg = 95f
             )
         }
@@ -1912,21 +1912,21 @@ private fun computeBatsmanPose(
             val kneelT = sin(p * PI.toFloat()).coerceIn(0f, 1f)
             val sweepAngleT = smoothStep(((p - 0.16f) / 0.58f).coerceIn(0f, 1f))
             val batAngle = when {
-                p < 0.18f -> lerpFloat(-28f, -68f, smoothStep(p / 0.18f))
-                else -> lerpFloat(-68f, 118f, sweepAngleT)
+                p < 0.18f -> lerpFloat(-16f, -60f, smoothStep(p / 0.18f))
+                else -> lerpFloat(-60f, 108f, sweepAngleT)
             }
             BatsmanPose(
-                bodyShiftX = 4f * dpPx * kneelT,
-                crouchY = 4f * dpPx + 12f * dpPx * kneelT,
-                torsoLeanDeg = lerpFloat(12f, 24f, kneelT),
-                frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(17f * dpPx, -5f * dpPx), kneelT),
-                frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(15f * dpPx, -13f * dpPx), kneelT),
-                backFootOffset = lerpOffset(stance.backFootOffset, Offset(-14f * dpPx, 2f * dpPx), kneelT),
-                backKneeOffset = lerpOffset(stance.backKneeOffset, Offset(-6f * dpPx, -4f * dpPx), kneelT),
-                handsOffset = lerpOffset(stance.handsOffset, Offset(6f * dpPx, -37f * dpPx), kneelT),
+                bodyShiftX = 3f * dpPx * kneelT,
+                crouchY = 4f * dpPx + 11f * dpPx * kneelT,
+                torsoLeanDeg = lerpFloat(11f, 22f, kneelT),
+                frontFootOffset = lerpOffset(stance.frontFootOffset, Offset(14.5f * dpPx, -5f * dpPx), kneelT),
+                frontKneeOffset = lerpOffset(stance.frontKneeOffset, Offset(13.5f * dpPx, -13f * dpPx), kneelT),
+                backFootOffset = lerpOffset(stance.backFootOffset, Offset(-12.5f * dpPx, 2f * dpPx), kneelT),
+                backKneeOffset = lerpOffset(stance.backKneeOffset, Offset(-5.5f * dpPx, -4f * dpPx), kneelT),
+                handsOffset = lerpOffset(stance.handsOffset, Offset(5.5f * dpPx, -36f * dpPx), kneelT),
                 batAngleDeg = batAngle,
-                trailStartDeg = -65f,
-                trailSweepDeg = 180f
+                trailStartDeg = -60f,
+                trailSweepDeg = 175f
             )
         }
     }
