@@ -189,7 +189,6 @@ fun DoodleCricketContent(
                             state = state,
                             onToggleSound = { showAudioDialog = true },
                             onPauseToggle = onPauseToggle,
-                            onAppTitleClick = { showFounderDialog = true },
                             isCompactHeight = true,
                             modifier = Modifier
                                 .widthIn(max = 560.dp)
@@ -243,7 +242,6 @@ fun DoodleCricketContent(
                             state = state,
                             onToggleSound = { showAudioDialog = true },
                             onPauseToggle = onPauseToggle,
-                            onAppTitleClick = { showFounderDialog = true },
                             isCompactHeight = isCompactHeight,
                             modifier = Modifier.onGloballyPositioned { coords ->
                                 val bottomPx = coords.positionInRoot().y + coords.size.height

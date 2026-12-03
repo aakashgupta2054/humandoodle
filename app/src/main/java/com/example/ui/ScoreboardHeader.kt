@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -53,7 +52,6 @@ fun ScoreboardHeader(
     state: MatchUiState,
     onToggleSound: () -> Unit,
     onPauseToggle: () -> Unit,
-    onAppTitleClick: () -> Unit,
     modifier: Modifier = Modifier,
     isCompactHeight: Boolean = false
 ) {
@@ -88,43 +86,25 @@ fun ScoreboardHeader(
                 .testTag("scoreboard_card"),
             verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 0.dp else 2.dp)
         ) {
-            // Top row: Borderless "Doodle Cricket" title + Mode text + Pause & Audio icons
+            // Top row: Borderless Mode text + Pause & Audio icons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    IconButton(
-                        onClick = onAppTitleClick,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(34.dp)
-                            .testTag("header_app_title_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = stringResource(R.string.cd_app_info),
-                            tint = primaryTextColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-
-                    Text(
-                        text = state.mode.shortLabel.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (isCompactPhone) 10.sp else 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            shadow = hudShadow
-                        ),
-                        color = secondaryTextColor,
-                        maxLines = 1
-                    )
-                }
+                Text(
+                    text = state.mode.shortLabel.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = if (isCompactPhone) 10.sp else 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        shadow = hudShadow
+                    ),
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 2.dp)
+                )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (state.phase != PlayPhase.READY_TO_START &&

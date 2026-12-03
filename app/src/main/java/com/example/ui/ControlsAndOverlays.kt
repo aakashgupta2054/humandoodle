@@ -11,7 +11,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +41,6 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
@@ -62,15 +63,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -88,8 +93,10 @@ import com.example.game.PlayPhase
 import com.example.ui.theme.BoundaryGold
 import com.example.ui.theme.ChalkWhite
 import com.example.ui.theme.FourEmerald
+import com.example.ui.theme.IndiaBlue
 import com.example.ui.theme.InkBlack
 import com.example.ui.theme.InkMuted
+import com.example.ui.theme.NightSkyMid
 import com.example.ui.theme.PaperCream
 import com.example.ui.theme.PaperWarm
 import com.example.ui.theme.PitchTurfDeep
@@ -222,61 +229,41 @@ fun StartMatchOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Clean Stadium Header Row + subtle Info button
+                // Clean Stadium Header Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = BoundaryGold.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, BoundaryGold.copy(alpha = 0.45f))
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.SportsCricket,
-                                contentDescription = null,
-                                tint = BoundaryGold,
-                                modifier = Modifier
-                                    .padding(7.dp)
-                                    .size(18.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = stringResource(R.string.title_doodle_cricket).uppercase(),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.sp
-                                ),
-                                color = ChalkWhite
-                            )
-                            Text(
-                                text = stringResource(R.string.subtitle_pick_mode),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 11.sp
-                                ),
-                                color = ChalkWhite.copy(alpha = 0.65f)
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = onTitleClick,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(38.dp)
-                            .testTag("start_title_info_button")
+                    Surface(
+                        shape = CircleShape,
+                        color = BoundaryGold.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, BoundaryGold.copy(alpha = 0.45f))
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = stringResource(R.string.cd_app_info),
-                            tint = ChalkWhite.copy(alpha = 0.72f),
-                            modifier = Modifier.size(20.dp)
+                            imageVector = Icons.Filled.SportsCricket,
+                            contentDescription = null,
+                            tint = BoundaryGold,
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.title_doodle_cricket).uppercase(),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.sp
+                            ),
+                            color = ChalkWhite
+                        )
+                        Text(
+                            text = stringResource(R.string.subtitle_pick_mode),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp
+                            ),
+                            color = ChalkWhite.copy(alpha = 0.68f)
                         )
                     }
                 }
@@ -376,6 +363,38 @@ fun StartMatchOverlay(
                         )
                     )
                 }
+
+                // Sleek About Pill Button on the 1st screen
+                OutlinedButton(
+                    onClick = onTitleClick,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = ChalkWhite.copy(alpha = 0.08f),
+                        contentColor = ChalkWhite
+                    ),
+                    border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.22f)),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("start_title_info_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = stringResource(R.string.cd_app_info),
+                        tint = BoundaryGold,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text(
+                        text = stringResource(R.string.action_about),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.4.sp
+                        ),
+                        color = ChalkWhite.copy(alpha = 0.92f)
+                    )
+                }
             }
         }
     }
@@ -395,227 +414,310 @@ fun FounderInfoDialog(
                 .fillMaxWidth()
                 .testTag("founder_info_dialog"),
             shape = RoundedCornerShape(28.dp),
-            color = ScoreboardSlate.copy(alpha = 0.92f),
+            color = ScoreboardSlate.copy(alpha = 0.94f),
             border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.16f)),
             shadowElevation = 16.dp
         ) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Clean Stadium Header + Version Pill
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = BoundaryGold.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, BoundaryGold.copy(alpha = 0.45f))
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.SportsCricket,
-                                contentDescription = null,
-                                tint = BoundaryGold,
-                                modifier = Modifier
-                                    .padding(7.dp)
-                                    .size(18.dp)
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.founder_dialog_title),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = ChalkWhite
+            Box(
+                modifier = Modifier.background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            NightSkyMid.copy(alpha = 0.85f),
+                            ScoreboardSlate.copy(alpha = 0.96f)
                         )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = ChalkWhite.copy(alpha = 0.10f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Verified,
-                                contentDescription = null,
-                                tint = PitchTurfLight,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "v${BuildConfig.VERSION_NAME}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = ChalkWhite.copy(alpha = 0.85f)
-                            )
-                        }
-                    }
-                }
-
-                // Glass Developer Profile Card
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = ChalkWhite.copy(alpha = 0.07f),
-                    border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.10f))
+                    )
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
+                    // Stadium Flagship Accent Bar matching India Blue -> Turf Green -> Gold
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(IndiaBlue, PitchTurfLight, BoundaryGold)
+                                )
+                            )
+                    )
+
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(horizontal = 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(15.dp)
                     ) {
-                        // Creator Identity Header
+                        // App Identity Hero Row (matches Doodle Cricket 2 Launcher Badge + Stadium Theme)
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = BoundaryGold,
-                                modifier = Modifier.size(42.dp)
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Person,
-                                        contentDescription = null,
-                                        tint = InkBlack,
-                                        modifier = Modifier.size(22.dp)
+                                Image(
+                                    painter = painterResource(id = R.drawable.doodle_cricket_badge_1796234457766),
+                                    contentDescription = stringResource(R.string.app_name),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .border(
+                                            width = 1.5.dp,
+                                            color = BoundaryGold.copy(alpha = 0.70f),
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.title_doodle_cricket).uppercase(),
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = 0.8.sp
+                                        ),
+                                        color = ChalkWhite
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.about_tagline),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = PitchTurfLight
                                     )
                                 }
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = stringResource(R.string.founder_name_value),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = ChalkWhite
+
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = ChalkWhite.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.14f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Verified,
+                                        contentDescription = null,
+                                        tint = PitchTurfLight,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "v${BuildConfig.VERSION_NAME}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = ChalkWhite.copy(alpha = 0.90f)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Matching Innings-Over Glass Stat Strip for Game Specs
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = ChalkWhite.copy(alpha = 0.07f),
+                            border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.11f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CleanInningsStat(
+                                    label = stringResource(R.string.about_stat_modes),
+                                    value = "${GameMode.entries.size}",
+                                    accent = BoundaryGold,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Text(
-                                    text = "${stringResource(R.string.founder_role_value)} • ${stringResource(R.string.founder_name_label)}",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = BoundaryGold
+                                StatDivider()
+                                CleanInningsStat(
+                                    label = stringResource(R.string.about_stat_wickets),
+                                    value = "10W",
+                                    accent = FourEmerald,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatDivider()
+                                CleanInningsStat(
+                                    label = stringResource(R.string.about_stat_built),
+                                    value = "Dec '26",
+                                    accent = SixerOrange,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(ChalkWhite.copy(alpha = 0.10f))
-                        )
+                        // Glass Creator Profile Card
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = ChalkWhite.copy(alpha = 0.07f),
+                            border = BorderStroke(1.dp, ChalkWhite.copy(alpha = 0.11f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(15.dp),
+                                verticalArrangement = Arrangement.spacedBy(11.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    colors = listOf(BoundaryGold, SixerOrange)
+                                                )
+                                            )
+                                            .border(1.5.dp, ChalkWhite.copy(alpha = 0.6f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "AG",
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            ),
+                                            color = InkBlack
+                                        )
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = stringResource(R.string.founder_name_value),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            ),
+                                            color = ChalkWhite
+                                        )
+                                        Text(
+                                            text = "${stringResource(R.string.founder_name_label)} • ${stringResource(R.string.founder_role_value)}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            ),
+                                            color = BoundaryGold
+                                        )
+                                    }
+                                }
 
-                        FounderDetailRow(
-                            icon = Icons.Filled.CalendarMonth,
-                            label = stringResource(R.string.founder_date_label),
-                            value = stringResource(R.string.founder_date_value)
-                        )
-                        FounderDetailRow(
-                            icon = Icons.Filled.Email,
-                            label = stringResource(R.string.founder_email_label),
-                            value = founderEmail
-                        )
-                    }
-                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(ChalkWhite.copy(alpha = 0.10f))
+                                )
 
-                // Clean Unboxed Collaboration Note
-                Text(
-                    text = stringResource(R.string.founder_contact_note),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
-                    ),
-                    color = ChalkWhite.copy(alpha = 0.72f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                                FounderDetailRow(
+                                    icon = Icons.Filled.CalendarMonth,
+                                    label = stringResource(R.string.founder_date_label),
+                                    value = stringResource(R.string.founder_date_value)
+                                )
+                                FounderDetailRow(
+                                    icon = Icons.Filled.Email,
+                                    label = stringResource(R.string.founder_email_label),
+                                    value = founderEmail
+                                )
+                            }
+                        }
 
-                // Sleek Action Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
-                        contentPadding = PaddingValues(vertical = 13.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("founder_close_button")
-                    ) {
+                        // Clean Unboxed Collaboration Note
                         Text(
-                            text = stringResource(R.string.action_close),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Bold
+                            text = stringResource(R.string.founder_contact_note),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp
                             ),
-                            color = ChalkWhite
+                            color = ChalkWhite.copy(alpha = 0.75f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         )
-                    }
 
-                    Button(
-                        onClick = {
-                            val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                                data = Uri.parse("mailto:$founderEmail")
-                                putExtra(Intent.EXTRA_SUBJECT, "App / Website Inquiry - Doodle Cricket 2")
+                        // Sleek Stadium Action Row (matches InningsOverOverlay buttons)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
+                                contentPadding = PaddingValues(vertical = 13.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("founder_close_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_close),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = ChalkWhite
+                                )
                             }
-                            runCatching {
-                                context.startActivity(mailIntent)
-                            }.onFailure {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("Founder Email", founderEmail))
-                                Toast.makeText(
-                                    context,
-                                    "Email copied: $founderEmail",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+
+                            Button(
+                                onClick = {
+                                    val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                        data = Uri.parse("mailto:$founderEmail")
+                                        putExtra(Intent.EXTRA_SUBJECT, "App / Website Inquiry - Doodle Cricket 2")
+                                    }
+                                    runCatching {
+                                        context.startActivity(mailIntent)
+                                    }.onFailure {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        clipboard?.setPrimaryClip(ClipData.newPlainText("Founder Email", founderEmail))
+                                        Toast.makeText(
+                                            context,
+                                            "Email copied: $founderEmail",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PitchTurfLight,
+                                    contentColor = InkBlack
+                                ),
+                                contentPadding = PaddingValues(vertical = 13.dp),
+                                modifier = Modifier
+                                    .weight(1.5f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("founder_email_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Email,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(
+                                    text = stringResource(R.string.action_contact_email),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                )
                             }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PitchTurfLight,
-                            contentColor = InkBlack
-                        ),
-                        contentPadding = PaddingValues(vertical = 13.dp),
-                        modifier = Modifier
-                            .weight(1.5f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("founder_email_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Email,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(
-                            text = stringResource(R.string.action_contact_email),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        )
+                        }
                     }
                 }
             }
