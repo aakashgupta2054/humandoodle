@@ -633,13 +633,13 @@ fun DoodlePitchCanvas(
                 )
             }
 
-            // 8. Incoming Ball in Flight
+            // 8. Incoming Ball in Flight (proportioned cleanly to stumps, bat & bowler hand)
             if (state.ball.isVisible) {
                 val p = state.ball.progress
                 val groundPos = projectPitch(state.ball.lateralX, p)
-                val perspectiveScale = (0.48f + 0.85f * p.coerceIn(0f, 1.1f))
-                val ballRadius = 8.5.dp.toPx() * perspectiveScale
-                val liftPx = state.ball.heightY * 105.dp.toPx() * perspectiveScale
+                val perspectiveScale = (0.42f + 0.64f * p.coerceIn(0f, 1.08f))
+                val ballRadius = 6.6.dp.toPx() * characterScale * perspectiveScale
+                val liftPx = state.ball.heightY * 96.dp.toPx() * perspectiveScale * characterScale
 
                 drawOval(
                     color = InkBlack.copy(alpha = (0.28f - state.ball.heightY * 0.2f).coerceIn(0.08f, 0.28f)),
@@ -674,8 +674,8 @@ fun DoodlePitchCanvas(
                     }
                     else -> 4f * ht.peakHeight * t * (1f - t) * 245.dp.toPx()
                 }
-                val scale = (1.15f - 0.52f * t).coerceIn(0.46f, 1.15f)
-                val ballRadius = 9.dp.toPx() * scale
+                val scale = (1.06f - 0.56f * t).coerceIn(0.42f, 1.06f)
+                val ballRadius = 6.6.dp.toPx() * characterScale * scale
 
                 val ballDrawCenter = Offset(curPos.x, curPos.y - arcHeight)
 
@@ -710,7 +710,7 @@ fun DoodlePitchCanvas(
                 val groundNow = lerpOffset(clampedBallEnd, bowlerBasePos, p)
                 val airNow = lerpOffset(startThrowPos, bowlerCatchPos, p)
                 val throwArcLift = sin(p * PI.toFloat()) * 62.dp.toPx() * characterScale
-                val throwBallRadius = (6.8f - 3.4f * p).dp.toPx() * characterScale
+                val throwBallRadius = (4.6f - 1.8f * p).dp.toPx() * characterScale
 
                 drawOval(
                     color = InkBlack.copy(alpha = 0.18f),

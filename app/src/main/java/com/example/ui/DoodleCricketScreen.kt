@@ -132,14 +132,15 @@ fun DoodleCricketContent(
         ) {
             val isShortLandscape = maxWidth > maxHeight && maxHeight < 520.dp
             val isCompactHeight = maxHeight < 680.dp
-            val isTabletOrWide = maxWidth >= 840.dp
+            val isUltraNarrow = maxWidth < 330.dp
+            val isTabletOrWide = maxWidth >= 600.dp
             val bottomInsetDp = with(density) { WindowInsets.safeDrawing.getBottom(density).toDp() }
             val minDimDp = minOf(maxWidth, maxHeight)
 
             val batButtonSize = if (isShortLandscape) {
-                (maxHeight * 0.145f).coerceIn(54.dp, 64.dp)
+                (maxHeight * 0.145f).coerceIn(52.dp, 64.dp)
             } else {
-                (minDimDp * 0.185f).coerceIn(60.dp, 84.dp)
+                (minDimDp * 0.185f).coerceIn(58.dp, 84.dp)
             }
             val showSwingButton = state.phase != PlayPhase.READY_TO_START &&
                 state.phase != PlayPhase.INNINGS_OVER &&
@@ -172,7 +173,11 @@ fun DoodleCricketContent(
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(
-                        horizontal = if (isTabletOrWide) 20.dp else 10.dp,
+                        horizontal = when {
+                            isTabletOrWide -> 20.dp
+                            isUltraNarrow -> 6.dp
+                            else -> 10.dp
+                        },
                         vertical = if (isShortLandscape) 4.dp else 6.dp
                     )
             ) {

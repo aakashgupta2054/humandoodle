@@ -80,7 +80,7 @@ fun ScoreboardHeader(
         }
         val scoreSize = when {
             isCompactHeight -> 24.sp
-            isUltraCompactPhone -> 24.sp
+            isUltraCompactPhone -> 23.sp
             isCompactPhone -> 27.sp
             else -> 32.sp
         }
@@ -122,7 +122,6 @@ fun ScoreboardHeader(
                             onClick = onPauseToggle,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .size(36.dp)
                                 .testTag("pause_button")
                         ) {
                             Icon(
@@ -138,7 +137,8 @@ fun ScoreboardHeader(
                                         R.string.cd_pause_match
                                     }
                                 ),
-                                tint = if (state.isPaused) accentGoldColor else primaryTextColor
+                                tint = if (state.isPaused) accentGoldColor else primaryTextColor,
+                                modifier = Modifier.size(if (isUltraCompactPhone) 20.dp else 22.dp)
                             )
                         }
                     }
@@ -148,7 +148,6 @@ fun ScoreboardHeader(
                         onClick = onToggleSound,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .size(36.dp)
                             .testTag("sound_toggle_button")
                     ) {
                         Icon(
@@ -162,7 +161,8 @@ fun ScoreboardHeader(
                                 bothAudioOn -> primaryTextColor
                                 anyAudioOn -> secondaryTextColor
                                 else -> secondaryTextColor.copy(alpha = 0.55f)
-                            }
+                            },
+                            modifier = Modifier.size(if (isUltraCompactPhone) 20.dp else 22.dp)
                         )
                     }
                 }
@@ -196,6 +196,7 @@ fun ScoreboardHeader(
                             color = primaryTextColor,
                             maxLines = 1,
                             softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("scoreboard_score_text")
                         )
                     }

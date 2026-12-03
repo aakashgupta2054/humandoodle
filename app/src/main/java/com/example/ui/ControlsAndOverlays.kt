@@ -219,18 +219,24 @@ fun StartMatchOverlay(
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        val isCompactWidth = maxWidth < 340.dp
+        val isUltraCompactWidth = maxWidth < 305.dp
+        val isCompactWidth = maxWidth < 345.dp
         val isCompactHeight = maxHeight < 460.dp
-        val cardPadH = if (isCompactWidth) 16.dp else 22.dp
-        val cardPadV = if (isCompactHeight) 16.dp else 22.dp
-        val cardGap = if (isCompactHeight) 11.dp else 15.dp
+        val isWide = maxWidth >= 520.dp
+        val cardPadH = when {
+            isUltraCompactWidth -> 12.dp
+            isCompactWidth -> 16.dp
+            else -> 22.dp
+        }
+        val cardPadV = if (isCompactHeight) 14.dp else 22.dp
+        val cardGap = if (isCompactHeight) 10.dp else 15.dp
 
         Surface(
             modifier = Modifier
-                .widthIn(max = 380.dp)
+                .widthIn(max = if (isWide) 430.dp else 385.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
             color = ScoreboardSlate.copy(alpha = 0.88f),
@@ -400,9 +406,13 @@ fun StartMatchOverlay(
                     Text(
                         text = stringResource(R.string.action_play_ball),
                         style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = if (isCompactWidth) 15.sp else 16.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.8.sp
-                        )
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -968,13 +978,16 @@ fun AudioSettingsDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            val isCompactWidth = maxWidth < 340.dp
+            val isUltraCompactWidth = maxWidth < 305.dp
+            val isCompactWidth = maxWidth < 345.dp
+            val isWideDialog = maxWidth >= 520.dp
             Surface(
                 modifier = Modifier
-                    .widthIn(max = 400.dp)
+                    .widthIn(max = if (isWideDialog) 440.dp else 400.dp)
                     .fillMaxWidth()
                     .testTag("audio_settings_dialog"),
                 shape = RoundedCornerShape(24.dp),
@@ -985,106 +998,159 @@ fun AudioSettingsDialog(
                 Column(
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
-                        .padding(if (isCompactWidth) 15.dp else 20.dp),
+                        .padding(if (isCompactWidth) 14.dp else 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = ScoreboardSlate,
-                    border = BorderStroke(2.dp, InkBlack)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = ScoreboardSlate,
+                        border = BorderStroke(2.dp, InkBlack)
                     ) {
-                        Icon(
-                            imageVector = if (allMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = null,
-                            tint = BoundaryGold,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.audio_dialog_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = ChalkWhite
-                        )
-                    }
-                }
-
-                // Toggle 1: Game Sound Effects (bat hit, crowd cheer, stumps)
-                AudioToggleCard(
-                    icon = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                    title = stringResource(R.string.audio_sound_effects_title),
-                    subtitle = stringResource(R.string.audio_sound_effects_subtitle),
-                    checked = soundEnabled,
-                    onCheckedChange = onSoundChange,
-                    testTag = "sound_effects_switch"
-                )
-
-                // Toggle 2: Comedy Commentary (4, 6 & milestone voice)
-                AudioToggleCard(
-                    icon = if (commentaryEnabled) Icons.Filled.RecordVoiceOver else Icons.Filled.VoiceOverOff,
-                    title = stringResource(R.string.audio_commentary_title),
-                    subtitle = stringResource(R.string.audio_commentary_subtitle),
-                    checked = commentaryEnabled,
-                    onCheckedChange = onCommentaryChange,
-                    testTag = "commentary_switch"
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onSetAllAudio(allMuted) },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(2.dp, InkBlack),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("audio_toggle_all_button")
-                    ) {
-                        Text(
-                            text = stringResource(if (allMuted) R.string.audio_enable_all else R.string.audio_mute_all),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = if (isCompactWidth) 12.sp else 13.sp
-                            ),
-                            color = if (allMuted) PitchTurfDeep else WicketCrimson,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (allMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = null,
+                                tint = BoundaryGold,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.audio_dialog_title),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = if (isCompactWidth) 14.sp else 16.sp
+                                ),
+                                color = ChalkWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
-                    Button(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PitchTurfDeep,
-                            contentColor = ChalkWhite
-                        ),
-                        border = BorderStroke(2.dp, InkBlack),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("audio_close_button")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.action_close),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = if (isCompactWidth) 12.sp else 13.sp
-                            ),
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                    // Toggle 1: Game Sound Effects (bat hit, crowd cheer, stumps)
+                    AudioToggleCard(
+                        icon = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                        title = stringResource(R.string.audio_sound_effects_title),
+                        subtitle = stringResource(R.string.audio_sound_effects_subtitle),
+                        checked = soundEnabled,
+                        onCheckedChange = onSoundChange,
+                        testTag = "sound_effects_switch"
+                    )
+
+                    // Toggle 2: Comedy Commentary (4, 6 & milestone voice)
+                    AudioToggleCard(
+                        icon = if (commentaryEnabled) Icons.Filled.RecordVoiceOver else Icons.Filled.VoiceOverOff,
+                        title = stringResource(R.string.audio_commentary_title),
+                        subtitle = stringResource(R.string.audio_commentary_subtitle),
+                        checked = commentaryEnabled,
+                        onCheckedChange = onCommentaryChange,
+                        testTag = "commentary_switch"
+                    )
+
+                    if (isUltraCompactWidth) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onDismiss,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PitchTurfDeep,
+                                    contentColor = ChalkWhite
+                                ),
+                                border = BorderStroke(2.dp, InkBlack),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("audio_close_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_close),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = { onSetAllAudio(allMuted) },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(2.dp, InkBlack),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("audio_toggle_all_button")
+                            ) {
+                                Text(
+                                    text = stringResource(if (allMuted) R.string.audio_enable_all else R.string.audio_mute_all),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                                    color = if (allMuted) PitchTurfDeep else WicketCrimson,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onSetAllAudio(allMuted) },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(2.dp, InkBlack),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("audio_toggle_all_button")
+                            ) {
+                                Text(
+                                    text = stringResource(if (allMuted) R.string.audio_enable_all else R.string.audio_mute_all),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = if (isCompactWidth) 12.sp else 13.sp
+                                    ),
+                                    color = if (allMuted) PitchTurfDeep else WicketCrimson,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Button(
+                                onClick = onDismiss,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PitchTurfDeep,
+                                    contentColor = ChalkWhite
+                                ),
+                                border = BorderStroke(2.dp, InkBlack),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("audio_close_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_close),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = if (isCompactWidth) 12.sp else 13.sp
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
         }
     }
 }
@@ -1255,17 +1321,23 @@ fun InningsOverOverlay(
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        val isCompactWidth = maxWidth < 340.dp
+        val isUltraCompactWidth = maxWidth < 305.dp
+        val isCompactWidth = maxWidth < 345.dp
         val isCompactHeight = maxHeight < 460.dp
-        val cardPadH = if (isCompactWidth) 16.dp else 22.dp
-        val cardPadV = if (isCompactHeight) 16.dp else 22.dp
+        val isWide = maxWidth >= 520.dp
+        val cardPadH = when {
+            isUltraCompactWidth -> 12.dp
+            isCompactWidth -> 16.dp
+            else -> 22.dp
+        }
+        val cardPadV = if (isCompactHeight) 14.dp else 22.dp
 
         Surface(
             modifier = Modifier
-                .widthIn(max = 380.dp)
+                .widthIn(max = if (isWide) 430.dp else 385.dp)
                 .fillMaxWidth()
                 .testTag("innings_over_card"),
             shape = RoundedCornerShape(28.dp),
@@ -1289,11 +1361,16 @@ fun InningsOverOverlay(
                     Text(
                         text = stringResource(R.string.innings_over_title),
                         style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = if (isCompactWidth) 14.sp else 16.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp
+                            letterSpacing = 0.8.sp
                         ),
-                        color = BoundaryGold
+                        color = BoundaryGold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
+                    Spacer(modifier = Modifier.size(6.dp))
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = ChalkWhite.copy(alpha = 0.10f)
@@ -1305,6 +1382,8 @@ fun InningsOverOverlay(
                                 fontWeight = FontWeight.Bold
                             ),
                             color = ChalkWhite.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
@@ -1345,18 +1424,21 @@ fun InningsOverOverlay(
                     Text(
                         text = "${state.runs} / ${state.wickets}",
                         style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = 46.sp,
+                            fontSize = if (isCompactHeight || isCompactWidth) 36.sp else 46.sp,
                             fontWeight = FontWeight.ExtraBold
                         ),
-                        color = ChalkWhite
+                        color = ChalkWhite,
+                        maxLines = 1
                     )
                     Text(
                         text = "${state.oversText} Overs  •  RR ${state.runRateText}  •  Best ${state.bestScore}",
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 12.sp,
+                            fontSize = if (isCompactWidth) 11.sp else 12.sp,
                             fontWeight = FontWeight.Medium
                         ),
-                        color = ChalkWhite.copy(alpha = 0.72f)
+                        color = ChalkWhite.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1370,74 +1452,133 @@ fun InningsOverOverlay(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = if (isCompactHeight) 9.dp else 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CleanInningsStat("6s", "${state.sixes}", SixerOrange, Modifier.weight(1f))
+                        CleanInningsStat("6s", "${state.sixes}", SixerOrange, Modifier.weight(1f), isCompactWidth)
                         StatDivider()
-                        CleanInningsStat("4s", "${state.fours}", FourEmerald, Modifier.weight(1f))
+                        CleanInningsStat("4s", "${state.fours}", FourEmerald, Modifier.weight(1f), isCompactWidth)
                         StatDivider()
-                        CleanInningsStat("Dots", "${state.dots}", ChalkWhite.copy(alpha = 0.85f), Modifier.weight(1f))
+                        CleanInningsStat("Dots", "${state.dots}", ChalkWhite.copy(alpha = 0.85f), Modifier.weight(1f), isCompactWidth)
                         StatDivider()
-                        CleanInningsStat("S/R", state.strikeRateText, BoundaryGold, Modifier.weight(1f))
+                        CleanInningsStat("S/R", state.strikeRateText, BoundaryGold, Modifier.weight(1f), isCompactWidth)
                     }
                 }
 
-                // Clean Action Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onChangeMode,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 13.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("change_mode_button")
+                // Clean Responsive Action Row
+                if (isUltraCompactWidth) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.action_change_mode),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = if (isCompactWidth) 12.sp else 13.sp,
-                                fontWeight = FontWeight.Bold
+                        Button(
+                            onClick = onPlayAgain,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PitchTurfLight,
+                                contentColor = InkBlack
                             ),
-                            color = ChalkWhite,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("play_again_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text(
+                                text = stringResource(R.string.action_play_again),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
 
-                    Button(
-                        onClick = onPlayAgain,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PitchTurfLight,
-                            contentColor = InkBlack
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 13.dp),
-                        modifier = Modifier
-                            .weight(1.55f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("play_again_button")
+                        OutlinedButton(
+                            onClick = onChangeMode,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("change_mode_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_change_mode),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = ChalkWhite,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(
-                            text = stringResource(R.string.action_play_again),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = if (isCompactWidth) 12.sp else 13.sp,
-                                fontWeight = FontWeight.ExtraBold
+                        OutlinedButton(
+                            onClick = onChangeMode,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 13.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("change_mode_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_change_mode),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = if (isCompactWidth) 12.sp else 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = ChalkWhite,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        Button(
+                            onClick = onPlayAgain,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PitchTurfLight,
+                                contentColor = InkBlack
                             ),
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 13.dp),
+                            modifier = Modifier
+                                .weight(1.55f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("play_again_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text(
+                                text = stringResource(R.string.action_play_again),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = if (isCompactWidth) 12.sp else 13.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }
@@ -1450,7 +1591,8 @@ private fun CleanInningsStat(
     label: String,
     value: String,
     accent: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isCompactWidth: Boolean = false
 ) {
     Column(
         modifier = modifier,
@@ -1461,7 +1603,7 @@ private fun CleanInningsStat(
             text = value,
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 19.sp
+                fontSize = if (isCompactWidth) 16.sp else 19.sp
             ),
             color = ChalkWhite,
             maxLines = 1
@@ -1496,15 +1638,23 @@ fun GamePausedOverlay(
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        val isCompactWidth = maxWidth < 340.dp
+        val isUltraCompactWidth = maxWidth < 305.dp
+        val isCompactWidth = maxWidth < 345.dp
         val isCompactHeight = maxHeight < 460.dp
+        val isWide = maxWidth >= 520.dp
+        val cardPadH = when {
+            isUltraCompactWidth -> 12.dp
+            isCompactWidth -> 16.dp
+            else -> 22.dp
+        }
+        val cardPadV = if (isCompactHeight) 14.dp else 22.dp
 
         Surface(
             modifier = Modifier
-                .widthIn(max = 380.dp)
+                .widthIn(max = if (isWide) 430.dp else 385.dp)
                 .fillMaxWidth()
                 .testTag("paused_overlay"),
             shape = RoundedCornerShape(28.dp),
@@ -1515,10 +1665,7 @@ fun GamePausedOverlay(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(
-                        horizontal = if (isCompactWidth) 16.dp else 22.dp,
-                        vertical = if (isCompactHeight) 16.dp else 22.dp
-                    ),
+                    .padding(horizontal = cardPadH, vertical = cardPadV),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 10.dp else 14.dp)
             ) {
@@ -1535,10 +1682,13 @@ fun GamePausedOverlay(
                     Text(
                         text = stringResource(R.string.game_paused_title),
                         style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = if (isCompactWidth) 14.sp else 16.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp
+                            letterSpacing = 0.8.sp
                         ),
-                        color = BoundaryGold
+                        color = BoundaryGold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1549,15 +1699,20 @@ fun GamePausedOverlay(
                     Text(
                         text = "${state.runs} / ${state.wickets}",
                         style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = 42.sp,
+                            fontSize = if (isCompactHeight || isCompactWidth) 34.sp else 42.sp,
                             fontWeight = FontWeight.ExtraBold
                         ),
-                        color = ChalkWhite
+                        color = ChalkWhite,
+                        maxLines = 1
                     )
                     Text(
                         text = "${state.oversText} Overs  •  ${state.mode.label}",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-                        color = ChalkWhite.copy(alpha = 0.72f)
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = if (isCompactWidth) 11.sp else 12.sp
+                        ),
+                        color = ChalkWhite.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1583,64 +1738,125 @@ fun GamePausedOverlay(
                     Text(
                         text = stringResource(R.string.action_resume),
                         style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = if (isCompactWidth) 15.sp else 16.sp,
                             fontWeight = FontWeight.ExtraBold
-                        )
+                        ),
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onChangeMode,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("pause_change_mode_button")
+                if (isUltraCompactWidth) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.action_change_mode),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = if (isCompactWidth) 12.sp else 13.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = ChalkWhite,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                        OutlinedButton(
+                            onClick = onRestart,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("pause_restart_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                tint = ChalkWhite,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.size(5.dp))
+                            Text(
+                                text = stringResource(R.string.action_restart),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = ChalkWhite,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
 
-                    OutlinedButton(
-                        onClick = onRestart,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("pause_restart_button")
+                        OutlinedButton(
+                            onClick = onChangeMode,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("pause_change_mode_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_change_mode),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = ChalkWhite,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = null,
-                            tint = ChalkWhite,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.size(5.dp))
-                        Text(
-                            text = stringResource(R.string.action_restart),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = if (isCompactWidth) 12.sp else 13.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = ChalkWhite,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        OutlinedButton(
+                            onClick = onChangeMode,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("pause_change_mode_button")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_change_mode),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = if (isCompactWidth) 12.sp else 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = ChalkWhite,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onRestart,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, ChalkWhite.copy(alpha = 0.28f)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("pause_restart_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                tint = ChalkWhite,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.size(5.dp))
+                            Text(
+                                text = stringResource(R.string.action_restart),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = if (isCompactWidth) 12.sp else 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = ChalkWhite,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }
