@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -70,12 +71,18 @@ fun ScoreboardHeader(
     )
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val isCompactPhone = maxWidth < 360.dp
-        val padH = if (isCompactPhone) 6.dp else 10.dp
+        val isUltraCompactPhone = maxWidth < 335.dp
+        val isCompactPhone = maxWidth < 370.dp
+        val padH = when {
+            isUltraCompactPhone -> 4.dp
+            isCompactPhone -> 6.dp
+            else -> 10.dp
+        }
         val scoreSize = when {
-            isCompactHeight -> 25.sp
+            isCompactHeight -> 24.sp
+            isUltraCompactPhone -> 24.sp
             isCompactPhone -> 27.sp
-            else -> 33.sp
+            else -> 32.sp
         }
 
         // Borderless, box-free broadcast HUD floating directly over the sky
@@ -101,6 +108,7 @@ fun ScoreboardHeader(
                     ),
                     color = secondaryTextColor,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = 2.dp)
@@ -164,11 +172,12 @@ fun ScoreboardHeader(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(if (isCompactPhone) 6.dp else 10.dp)
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     AnimatedContent(
                         targetState = "${state.runs} / ${state.wickets}",
@@ -186,23 +195,32 @@ fun ScoreboardHeader(
                             ),
                             color = primaryTextColor,
                             maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.testTag("scoreboard_score_text")
                         )
                     }
                     Text(
                         text = "(${state.mode.maxWickets}W)",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (isCompactPhone) 10.sp else 11.sp,
+                            fontSize = if (isUltraCompactPhone) 9.sp else if (isCompactPhone) 10.sp else 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             shadow = hudShadow
                         ),
                         color = secondaryTextColor,
-                        modifier = Modifier.padding(bottom = 5.dp)
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(if (isCompactPhone) 10.dp else 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        when {
+                            isUltraCompactPhone -> 7.dp
+                            isCompactPhone -> 10.dp
+                            else -> 14.dp
+                        }
+                    ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     StatChip(
@@ -214,6 +232,7 @@ fun ScoreboardHeader(
                         },
                         tag = "scoreboard_overs_text",
                         compact = isCompactPhone,
+                        ultraCompact = isUltraCompactPhone,
                         labelColor = secondaryTextColor,
                         valueColor = primaryTextColor,
                         shadow = hudShadow
@@ -223,6 +242,7 @@ fun ScoreboardHeader(
                         value = state.runRateText,
                         tag = "scoreboard_rr_text",
                         compact = isCompactPhone,
+                        ultraCompact = isUltraCompactPhone,
                         labelColor = secondaryTextColor,
                         valueColor = primaryTextColor,
                         shadow = hudShadow
@@ -235,7 +255,7 @@ fun ScoreboardHeader(
                             imageVector = Icons.Filled.EmojiEvents,
                             contentDescription = stringResource(R.string.scoreboard_best_label),
                             tint = accentGoldColor,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(if (isUltraCompactPhone) 12.dp else 14.dp)
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
@@ -245,16 +265,20 @@ fun ScoreboardHeader(
                                     fontWeight = FontWeight.Bold,
                                     shadow = hudShadow
                                 ),
-                                color = accentGoldColor
+                                color = accentGoldColor,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Text(
                                 text = "${state.bestScore}",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = if (isCompactPhone) 13.sp else 15.sp,
+                                    fontSize = if (isUltraCompactPhone) 12.sp else if (isCompactPhone) 13.sp else 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     shadow = hudShadow
                                 ),
                                 color = primaryTextColor,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.testTag("scoreboard_best_text")
                             )
                         }
@@ -271,6 +295,7 @@ private fun StatChip(
     value: String,
     tag: String,
     compact: Boolean,
+    ultraCompact: Boolean,
     labelColor: Color,
     valueColor: Color,
     shadow: Shadow
@@ -283,16 +308,20 @@ private fun StatChip(
                 fontWeight = FontWeight.Bold,
                 shadow = shadow
             ),
-            color = labelColor
+            color = labelColor,
+            maxLines = 1,
+            softWrap = false
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = if (compact) 13.sp else 15.sp,
+                fontSize = if (ultraCompact) 12.sp else if (compact) 13.sp else 15.sp,
                 fontWeight = FontWeight.Bold,
                 shadow = shadow
             ),
             color = valueColor,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.testTag(tag)
         )
     }

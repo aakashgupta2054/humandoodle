@@ -53,3 +53,8 @@ val NightSkyTop = Color(0xFF081226)
 val NightSkyMid = Color(0xFF122647)
 val NightSkyHorizon = Color(0xFF1E3A66)
 val FloodlightGlow = Color(0xFFFFF6CC)
+
+// Social Follow Accent Palette
+val InstagramAmber = Color(0xFFF58529)
+val InstagramRose = Color(0xFFDD2A7B)
+val InstagramViolet = Color(0xFF8134AF)

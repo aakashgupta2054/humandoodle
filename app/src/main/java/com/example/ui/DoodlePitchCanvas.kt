@@ -828,6 +828,8 @@ fun DoodlePitchCanvas(
                     shadow = simpleTextShadow
                 ),
                 color = simpleTextColor,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .padding(horizontal = 12.dp, vertical = 2.dp)
                     .testTag("callout_banner")

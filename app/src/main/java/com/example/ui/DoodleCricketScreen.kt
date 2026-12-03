@@ -134,12 +134,12 @@ fun DoodleCricketContent(
             val isCompactHeight = maxHeight < 680.dp
             val isTabletOrWide = maxWidth >= 840.dp
             val bottomInsetDp = with(density) { WindowInsets.safeDrawing.getBottom(density).toDp() }
+            val minDimDp = minOf(maxWidth, maxHeight)
 
-            val batButtonSize = when {
-                isShortLandscape -> 60.dp
-                isCompactHeight -> 66.dp
-                isTabletOrWide -> 82.dp
-                else -> 74.dp
+            val batButtonSize = if (isShortLandscape) {
+                (maxHeight * 0.145f).coerceIn(54.dp, 64.dp)
+            } else {
+                (minDimDp * 0.185f).coerceIn(60.dp, 84.dp)
             }
             val showSwingButton = state.phase != PlayPhase.READY_TO_START &&
                 state.phase != PlayPhase.INNINGS_OVER &&
@@ -152,11 +152,7 @@ fun DoodleCricketContent(
             }
 
             val bannerTopDp = headerBottomDp + if (isShortLandscape) 2.dp else 4.dp
-            val floodlightBandDp = when {
-                isShortLandscape -> 66.dp
-                isCompactHeight -> 88.dp
-                else -> 106.dp
-            }
+            val floodlightBandDp = (maxHeight * 0.145f).coerceIn(56.dp, 108.dp)
             val minStadiumRoofDp = headerBottomDp + floodlightBandDp
 
             // Full-bleed Doodle Cricket Stadium background covering the entire screen edge-to-edge
