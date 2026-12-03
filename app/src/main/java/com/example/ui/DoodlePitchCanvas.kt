@@ -171,14 +171,6 @@ fun DoodlePitchCanvas(
                 size = Size(w, horizonY)
             )
 
-            if (nightFactor > 0.05f) {
-                drawNightStars(
-                    w = w,
-                    maxSkyY = stadiumRoofY,
-                    alpha = nightFactor
-                )
-            }
-
             // Visible open sky band strictly below scoreboard header and above stadium roof
             val minLightGapPx = if (h < 520.dp.toPx()) 10.dp.toPx() else 16.dp.toPx()
             val floodlightSafeTopY = (headerBottomDp.toPx() + minLightGapPx)
@@ -1309,25 +1301,6 @@ private fun DrawScope.drawStadiumStands(
             x += step
             idx++
         }
-    }
-}
-
-private fun DrawScope.drawNightStars(w: Float, maxSkyY: Float, alpha: Float) {
-    val starSpots = listOf(
-        0.10f to 0.18f, 0.19f to 0.36f, 0.28f to 0.14f, 0.37f to 0.42f,
-        0.48f to 0.22f, 0.56f to 0.46f, 0.64f to 0.15f, 0.74f to 0.33f,
-        0.84f to 0.19f, 0.91f to 0.44f, 0.15f to 0.68f, 0.86f to 0.72f
-    )
-    starSpots.forEachIndexed { idx, (fx, fy) ->
-        val sx = w * fx
-        val sy = (maxSkyY - 12.dp.toPx()).coerceAtLeast(24.dp.toPx()) * fy
-        val starRadius = (if (idx % 3 == 0) 2.2.dp else 1.5.dp).toPx()
-        val starColor = if (idx % 4 == 0) BoundaryGold else ChalkWhite
-        drawCircle(
-            color = starColor.copy(alpha = alpha * 0.85f),
-            radius = starRadius,
-            center = Offset(sx, sy)
-        )
     }
 }
 
